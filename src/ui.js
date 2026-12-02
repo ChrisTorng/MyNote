@@ -28,7 +28,12 @@ export const HTML = String.raw`<!doctype html>
 .splitter{width:5px;cursor:col-resize;position:relative;background:transparent;touch-action:none}.splitter:hover,.splitter.dragging{background:var(--tint)}.splitter:after{content:"";position:absolute;left:2px;top:5px;bottom:5px;width:1px;background:var(--line)}
 .cat-header{height:28px;display:flex;align-items:center;justify-content:space-between;gap:4px}.minor-title{font-size:11px;letter-spacing:.04em;color:var(--muted);font-weight:650;text-transform:uppercase}
 .cat-actions{display:flex;gap:1px}.categories{display:flex;flex-direction:column;gap:4px;padding:4px 0}.chip{width:100%;display:flex;align-items:center;justify-content:space-between;gap:5px;text-align:left;min-height:30px;font-size:13px}.chip .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chip-count{font-size:11px;color:var(--muted);flex-shrink:0}.chip.selected .chip-count{color:var(--primary)}.chip.add{justify-content:center;font-size:17px;border-style:dashed}
-.quick-wrap{margin-top:6px}.quick-add{width:100%;min-height:33px;text-align:left;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--muted);padding:7px 10px}.quick-add:hover{border-color:var(--primary)}.quick-add .symbol{color:var(--primary);font-size:18px;font-weight:500;line-height:12px;margin-right:5px}
+.quick-add,.sticky-add{display:none}
+.icon-btn svg,.quick-add svg,.editor-close svg,.note-disclosure svg,.chip.add svg{display:block;width:19px;height:19px}
+#deleteNoteButton{color:var(--danger)}
+.note-disclosure{display:grid;place-items:center;flex:none;color:var(--muted)}
+.note.expanded .note-disclosure svg{transform:rotate(180deg)}
+.editor-close{display:flex;align-items:center;justify-content:center;gap:4px}
 .toolbar{display:flex;align-items:center;gap:5px;justify-content:space-between;margin-bottom:6px}.tabs{display:flex;gap:3px}.tab{display:flex;align-items:center;gap:6px;background:transparent;border-color:transparent;font-size:13px;padding:5px 8px}.tab.active{border-color:var(--line)}.tab-count{font-size:11px;opacity:.8}.tool-right{display:flex;gap:5px}.search-toggle{height:30px;width:30px}
 .search-row{height:0;opacity:0;overflow:hidden;transition:height .2s ease,opacity .2s ease;margin-bottom:0}.search-row.open{height:40px;opacity:1;margin-bottom:7px}.search-input{width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--paper);outline-color:var(--primary);height:34px}
 .notes{display:flex;flex-direction:column;gap:5px}.note{background:var(--paper);border:1px solid var(--line);border-radius:9px;min-width:0;overflow:hidden}.note.expanded{border-color:var(--primary)}.note-head{padding:8px 9px;cursor:pointer;outline:0}.note-line{display:flex;align-items:center;gap:5px;min-width:0}.note-title{font-weight:650;min-width:0;flex:1;white-space:nowrap;overflow:hidden;mask-image:linear-gradient(to right,#000 93%,transparent);-webkit-mask-image:linear-gradient(to right,#000 93%,transparent)}.note-excerpt{margin-top:2px;color:var(--muted);font-size:12px;line-height:17px;height:17px;white-space:nowrap;overflow:hidden;mask-image:linear-gradient(to right,#000 92%,transparent);-webkit-mask-image:linear-gradient(to right,#000 92%,transparent)}.note-meta{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;color:var(--muted);font-size:10.5px;margin-top:4px;line-height:14px}.note-meta .origin{white-space:nowrap;max-width:45%;overflow:hidden;text-overflow:ellipsis;color:var(--primary)}.note-meta .read-only{font-size:10px}.note-tools{display:flex;gap:1px;flex-shrink:0}.note.expanded .note-excerpt{display:none}
@@ -39,20 +44,19 @@ export const HTML = String.raw`<!doctype html>
 @media(max-width:960px){
  .app-wrap{padding:0 8px}.top{height:42px}.top-right .btn{padding:4px 6px;font-size:11px}.brand{font-size:16px}.status{font-size:10px}
  .workspace{display:block;height:auto;min-height:0}.splitter,.detail{display:none}
- .sidebar{position:sticky;top:0;z-index:20;overflow:visible;height:111px;padding:5px 0 3px;background:var(--bg);border-bottom:1px solid var(--line);transition:height .22s ease}
+ .sidebar{position:sticky;top:-26px;z-index:20;overflow:visible;padding:3px 0;background:var(--bg);border-bottom:1px solid var(--line)}
  .cat-header{height:25px;transition:height .2s ease,opacity .2s ease}.categories{height:38px;flex-direction:row;overflow-x:auto;overflow-y:hidden;gap:5px;white-space:nowrap;padding:3px 0 2px;scrollbar-width:none;transition:padding-right .2s ease}.categories::-webkit-scrollbar{display:none}
  .chip{width:auto;flex-shrink:0;min-height:29px;height:29px;padding:4px 10px;gap:8px}.chip.add{min-width:33px;padding:4px 8px}
- .quick-wrap{height:37px;margin:0;transition:height .22s ease}
- .quick-add{position:absolute;top:70px;left:0;right:0;width:100%;height:33px;min-height:33px;white-space:nowrap;overflow:hidden;transition:top .22s ease,left .22s ease,right .22s ease,width .22s ease,background .2s ease}
- .sidebar.compact{height:43px;padding-top:4px}.sidebar.compact .cat-header{height:0;opacity:0;overflow:hidden}.sidebar.compact .categories{padding-right:44px}.sidebar.compact .chip.add{display:none}
- .sidebar.compact .quick-wrap{height:0}.sidebar.compact .quick-add{top:6px;left:calc(100% - 37px);right:0;width:37px;text-align:center;padding:5px 0;background:var(--tint);border-color:var(--primary)}
- .sidebar.compact .quick-add .quick-label{display:none}.sidebar.compact .quick-add .symbol{margin:0;font-size:22px;line-height:20px}
+ .sidebar.compact .categories{padding-right:44px}.sidebar.compact .chip.add{display:none}
+ .quick-add{display:flex;align-items:center;gap:5px;width:100%;margin:0 0 5px;padding:3px 10px;text-align:left;color:var(--primary)}
+ .middle:has(>.new-editor-host>.editor:not(.hidden))>.quick-add{display:none}
+ .sticky-add{position:absolute;right:0;bottom:5px;width:40px;height:29px}
+ .sidebar.compact .sticky-add{display:grid}
  .middle{overflow:visible;padding:6px 0 10px}.toolbar{margin-bottom:5px}.note-head{padding:7px 9px}.editor textarea{min-height:160px;font-size:16px}.search-row.open{height:40px}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important}}
 
 /* Stable panels: never detach or resize the scrolling sticky container during scroll. */
-.pencil-glyph{display:inline-block;transform:scaleX(-1)}
 .cat-row{position:relative;display:flex;min-width:0;align-items:center}
 .cat-row>.chip{flex:1;min-width:0}
 .cat-item-actions{display:none;position:absolute;right:2px;top:2px;bottom:2px;gap:1px;align-items:center;background:var(--paper);border-radius:6px}
@@ -73,7 +77,6 @@ export const HTML = String.raw`<!doctype html>
 .editor pre{overflow-wrap:anywhere;white-space:pre-wrap}
 @media(min-width:961px){
  .sidebar .cat-header .cat-actions{display:none}
- .sidebar .quick-wrap{display:none}
  .search-row{height:34px;opacity:1;overflow:visible;transition:none;margin-bottom:7px}
  .search-row.open{height:34px}
  .search-toggle{display:none}
@@ -82,14 +85,6 @@ export const HTML = String.raw`<!doctype html>
  .detail .editor textarea{min-height:220px}
 }
 @media(max-width:960px){
- .sidebar,.sidebar.compact{height:108px;top:-66px;transition:none;padding:5px 0 3px;overflow:visible}
- .sidebar .cat-header,.sidebar.compact .cat-header{height:25px;opacity:1;overflow:visible;transition:none}
- .sidebar .categories,.sidebar.compact .categories{height:38px;transform:translateY(0);transition:transform .23s ease}
- .sidebar.compact .categories{transform:translateY(36px);padding-right:45px}
- .sidebar .quick-wrap,.sidebar.compact .quick-wrap{height:37px;margin:0;transition:none}
- .sidebar .quick-add,.sidebar.compact .quick-add{top:70px;height:33px;min-height:33px}
- .sidebar.compact .quick-add{left:calc(100% - 37px);width:37px;right:0;top:70px}
- .sidebar.compact .cat-header{pointer-events:none}
  .sidebar .cat-item-actions{display:none!important}
  .sidebar .cat-row{flex-shrink:0}
  .sidebar .cat-row>.chip{flex-shrink:0}
@@ -108,7 +103,7 @@ export const HTML = String.raw`<!doctype html>
 .note-excerpt:empty{display:none}
 @media(max-width:960px){
  .notes{gap:4px}
- .note-head{padding:6px 8px}
+ .note-head{padding:5px 8px}
  .note-excerpt{margin-top:1px;height:auto;line-height:16px}
  .note-meta{margin-top:3px}
  .inline-slot{padding:0 8px 7px}
@@ -123,7 +118,7 @@ export const HTML = String.raw`<!doctype html>
 .note-excerpt:empty{display:none}
 .note-side{display:flex;flex-direction:column;align-items:flex-end;gap:1px;min-width:0}
 .note-tools{justify-content:flex-end}
-.note-tools .icon-btn{width:25px}
+.note-tools .icon-btn{width:34px;height:24px}
 .note-tools .delete-note{color:var(--danger)}
 .device-name{font-size:11px;color:var(--primary);text-align:right;overflow-wrap:anywhere;max-width:100%}
 .note-dates{display:grid;grid-template-columns:max-content 43px;column-gap:6px;row-gap:1px;align-items:baseline;min-width:0;line-height:1.4;margin-top:2px}
@@ -140,7 +135,6 @@ export const HTML = String.raw`<!doctype html>
 @media(max-width:960px){
  .note-head{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:5px}
  .note-dates{display:grid;grid-template-columns:max-content 40px;font-size:9.5px}
- .note-tools .icon-btn{width:23px}
  .note-dates{column-gap:4px}
  .note-meta .mobile-times{display:none}
 }
@@ -156,11 +150,14 @@ export const HTML = String.raw`<!doctype html>
  .note-head{display:flex;flex-direction:column;align-items:stretch;gap:0;position:static}
  .note-main{padding-right:0;min-height:0;width:100%}
  .note-footer{display:flex;align-items:center;flex-wrap:nowrap;gap:4px;width:100%;min-width:0;margin-top:4px}
- .note-footer>.note-meta{display:flex;align-items:center;order:2;flex:0 0 auto;min-width:0;gap:2px;margin:0;line-height:1.3}
+ .note-head>.note-footer>.note-meta{display:flex;align-items:center;order:2;flex:0 0 auto;min-width:0;gap:2px;margin:0;line-height:1.3}
+ .note-head>.note-footer>.note-meta:empty{display:none}
  .note-footer>.note-side{display:contents}
  .note-footer .device-name{position:static;order:0;flex:1 1 auto;max-width:none;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font-size:10.5px}
- .note-footer .note-dates{order:1;display:flex;flex-direction:row;align-items:baseline;gap:5px;width:auto;min-width:0;max-width:100%;flex:0 0 auto;margin:0;font-size:10.5px;line-height:1.35;white-space:nowrap}
- .note-footer .note-dates .date-row{display:inline-flex;align-items:baseline;gap:2px;white-space:nowrap}
+ .note-footer .note-dates{order:1;display:block;min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;margin:0;font-size:10.5px;line-height:1.35;white-space:nowrap}
+ .note-footer .note-dates .date-row+.date-row:not(:empty){margin-inline-start:5px}
+ .note-footer .note-dates .date-row:not(:empty){display:inline}
+ .note-footer .note-dates .date-label{margin-inline-start:2px}
  .note-footer .note-dates .date-value{display:none}
  .note-footer .note-dates .date-value-mobile{display:inline;font-variant-numeric:tabular-nums}
  .note-footer .note-dates.has-edited .date-label-full{display:none}
@@ -169,17 +166,21 @@ export const HTML = String.raw`<!doctype html>
  .note-footer .note-meta .read-only-icon{display:inline-flex;align-items:center;justify-content:center;width:14px;height:18px}
  .note-footer .note-meta .read-only-icon svg{width:13px;height:13px}
  .note-footer .note-tools{order:3;position:static;display:flex;gap:4px;flex:0 0 auto;margin-left:auto;align-self:center}
- .note-footer .note-tools .icon-btn{width:30px;height:32px;flex:0 0 30px;display:grid;place-items:center;padding:0}
+ .note-footer .note-tools .icon-btn{width:40px;height:26px;background:var(--bg)}
+ .note-footer .note-tools .icon-btn:hover{border-color:var(--primary)}
+ .editor-tools .icon-btn,.editor-actions .icon-btn,.editor-actions .editor-close,.cat-actions .icon-btn,.search-toggle{min-width:40px;height:28px}
  .note-footer .note-tools svg{width:19px;height:19px;display:block}
 }
 @media(max-width:380px){
  .note-footer{gap:2px}
- .note-footer .note-dates{gap:3px;font-size:10px}
+ .note-footer .note-dates{font-size:10px}
+ .note-footer .note-dates .date-row+.date-row:not(:empty){margin-inline-start:3px}
  .note-footer .note-tools{gap:2px}
- .note-footer .note-tools .icon-btn{width:28px;flex-basis:28px}
+ .note-footer .note-tools .icon-btn{width:36px}
 }
 .editor-top .editor-tools{display:flex;align-items:center;gap:5px;flex-shrink:0}
-.editor-top #copyNoteButton{width:30px;height:30px;color:var(--primary)}
+.editor-top #copyNoteButton{width:36px;height:27px;color:var(--primary)}
+.inline-slot:empty,.new-editor-host:not(:has(.editor:not(.hidden))){display:none}
 .editor-top #copyNoteButton svg,.note-tools .copy-note svg{display:block}
 .editor textarea.read-only-full{display:block;width:100%;min-height:180px;max-height:60dvh;overflow-y:auto;resize:vertical;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;cursor:text}
 @media(max-width:960px){.editor textarea.read-only-full{min-height:160px;font-size:16px}}
@@ -201,17 +202,18 @@ export const HTML = String.raw`<!doctype html>
 </header>
 <main class="workspace" id="workspace">
 <aside class="sidebar" id="sidebar">
- <div class="cat-header"><span class="minor-title">Categories</span><div class="cat-actions"><button id="renameCategory" class="icon-btn flat" title="Rename category (Alt+R)" aria-label="Rename category"><span class="pencil-glyph">✎</span></button><button id="deleteCategory" class="icon-btn flat" title="Delete category (Alt+Delete)" aria-label="Delete category">×</button></div></div>
+ <div class="cat-header"><span class="minor-title">Categories</span><div class="cat-actions"><button id="renameCategory" class="icon-btn flat" title="Rename category (Alt+R)" aria-label="Rename category"></button><button id="deleteCategory" class="icon-btn flat" title="Delete category (Alt+Delete)" aria-label="Delete category"></button></div></div>
  <nav id="categoryNav" class="categories" aria-label="Categories"></nav>
- <div class="quick-wrap"><button id="quickAdd" class="quick-add" title="New note (Alt+N)"><span class="symbol">+</span><span class="quick-label">New note</span></button></div>
+ <button id="stickyAdd" class="icon-btn primary sticky-add" type="button" title="New note" aria-label="New note"></button>
 </aside>
 <div id="splitLeft" class="splitter" title="Drag to resize"></div>
 <section class="middle">
 <div class="toolbar">
 <div class="tabs"><button id="activeTab" class="tab active" title="Current notes (Alt+1)">Current <span id="activeCount" class="tab-count">0</span></button><button id="archiveTab" class="tab" title="Archived notes (Alt+2)">Archive <span id="archiveCount" class="tab-count">0</span></button></div>
-<div class="tool-right"><button id="searchToggle" class="icon-btn search-toggle" title="Search (Ctrl+K)" aria-label="Search">⌕</button></div>
+<div class="tool-right"><button id="searchToggle" class="icon-btn search-toggle" title="Search (Ctrl+K)" aria-label="Search" aria-controls="searchRow" aria-expanded="false"></button></div>
 </div>
 <div id="searchRow" class="search-row"><input id="searchInput" class="search-input" type="search" placeholder="Search text or date" autocomplete="off"></div>
+<button id="quickAdd" class="btn quick-add" type="button" title="New note (Alt+N)">New note</button>
 <div id="newEditorHost" class="new-editor-host"></div>
 <div id="noteList" class="notes"></div>
 </section>
@@ -219,10 +221,10 @@ export const HTML = String.raw`<!doctype html>
 <aside id="detail" class="detail"><div class="detail-bar"><button id="desktopNew" class="btn primary" title="New note (Alt+N)">+ New note</button></div><div id="desktopEditorHost" class="desktop-editor-host"></div><div id="detailEmpty" class="detail-empty"></div></aside>
 </main>
 <div id="expandedEditor" class="editor hidden">
-<div class="editor-top"><span id="editorMeta"></span><div class="editor-tools"><span id="editorType"></span><button id="copyNoteButton" class="icon-btn flat hidden" type="button" title="Copy entire note" aria-label="Copy entire note"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V5a2 2 0 0 1 2-2h11"/></svg></button></div></div>
+<div class="editor-top"><span id="editorMeta"></span><div class="editor-tools"><span id="editorType"></span><button id="copyNoteButton" class="icon-btn flat hidden" type="button" title="Copy entire note" aria-label="Copy entire note"></button></div></div>
 <textarea id="noteText" placeholder="Type here…"></textarea>
 <textarea id="readOnlyFull" class="read-only-full hidden" readonly spellcheck="false" aria-label="Read-only note text"></textarea><div id="editorLinks" class="editor-links hidden"></div>
-<div class="editor-actions"><span id="editorStatus" class="editor-status"></span><button id="deleteNoteButton" class="icon-btn flat danger hidden" type="button" title="Delete note" aria-label="Delete note">×</button><button id="archiveButton" class="icon-btn flat hidden" type="button" title="Archive note" aria-label="Archive note">▣</button><button id="doneButton" class="btn primary" title="Close (Esc / Ctrl+Enter)">Close</button></div>
+<div class="editor-actions"><span id="editorStatus" class="editor-status"></span><button id="deleteNoteButton" class="icon-btn flat danger hidden" type="button" title="Delete note" aria-label="Delete note"></button><button id="archiveButton" class="icon-btn flat hidden" type="button" title="Archive note" aria-label="Archive note"></button><button id="doneButton" class="btn primary editor-close" title="Close (Esc / Ctrl+Enter)">Close</button></div>
 </div>
 </div>
 <script nonce="__NONCE__">
@@ -231,6 +233,24 @@ export const HTML = String.raw`<!doctype html>
 const $=id=>document.getElementById(id);
 const isDesktop=()=>window.matchMedia('(min-width:961px)').matches;
 const dayMs=86400000;
+const iconPaths={
+ copy:'M18 8H10a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2ZM4 16V5a2 2 0 0 1 2-2h11',
+ archive:'M3 3h18a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM4 8v12h16V8M10 12h4',
+ restore:'M3 12a9 9 0 1 0 3-6.7M3 3v6h6',
+ delete:'M18 6 6 18M6 6l12 12',
+ expand:'m6 9 6 6 6-6',
+ collapse:'m6 15 6-6 6 6',
+ lock:'M7 10h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2ZM8 10V7a4 4 0 0 1 8 0v3',
+ add:'M12 5v14M5 12h14',
+ search:'M21 21l-4.35-4.35M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z',
+ rename:'M14 6l4 4M3 21l4.5-1 13-13a2.8 2.8 0 0 0-4-4l-13 13L3 21Z'
+};
+const icon=name=>'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+iconPaths[name]+'"/></svg>';
+function setArchiveIcon(button,archived){
+ const name=archived?'Restore note':'Archive note';
+ button.innerHTML=icon(archived?'restore':'archive');
+ button.title=name;button.setAttribute('aria-label',name);
+}
 let db=null,device=null,categories=[{id:'inbox',name:'Inbox'}],notes=new Map(),remoteVersion=0,selected='inbox',archivedView=false,editId=null,editing=false,editingDraft=false,persistChain=Promise.resolve(),syncing=false,pulling=false,socket=null,reconnectTimer,searchOpen=false,ready=false;
 let syncTimer, resendNeeded=false, repullNeeded=false, localSaveError=null, editorWasNew=false, editSessionTime=0, installPrompt=null;
 const isQuickApp=location.pathname==='/quick-add';
@@ -418,16 +438,16 @@ function renderCategories(){
   row.append(b);
   const tools=document.createElement('div');tools.className='cat-item-actions';
   const edit=document.createElement('button');edit.type='button';edit.className='icon-btn flat';edit.title='Rename '+c.name+' (Alt+R)';
-  edit.innerHTML='<span class="pencil-glyph">✎</span>';
+  edit.innerHTML=icon('rename');
   edit.setAttribute('aria-label','Rename '+c.name);
   edit.onclick=e=>{e.stopPropagation();renameCategory(c.id)};
   const del=document.createElement('button');del.type='button';del.className='icon-btn flat';
   del.title='Delete '+c.name+' (Alt+Delete)';del.setAttribute('aria-label','Delete '+c.name);
-  del.textContent='×';del.disabled=c.id==='inbox';
+  del.innerHTML=icon('delete');del.disabled=c.id==='inbox';
   del.onclick=e=>{e.stopPropagation();deleteCategory(c.id)};
   tools.append(edit,del);row.append(tools);nav.append(row);
  }
- const plus=document.createElement('button');plus.className='chip add';plus.textContent='+';
+ const plus=document.createElement('button');plus.className='chip add';plus.innerHTML=icon('add');
  plus.type='button';plus.title='Add category (Alt+C)';plus.setAttribute('aria-label','Add category');
  plus.onclick=addCategory;nav.append(plus);
  nav.scrollLeft=scrollLeft;
@@ -446,10 +466,7 @@ function updateNoteArticle(article,n){
  appendLinkified(title,parts[0]);appendLinkified(excerpt,parts[1]);
  article.querySelector('.note-main').classList.toggle('has-excerpt',!!parts[1]);
  article.querySelector('.device-name').textContent=n.originDeviceName||'Unknown';
- const archive=article.querySelector('.archive-note');
- archive.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(n.archivedAt?'<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/>':'<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v12h16V8"/><path d="M10 12h4"/>')+'</svg>';
- archive.title=n.archivedAt?'Restore':'Archive';
- archive.setAttribute('aria-label',n.archivedAt?'Restore note':'Archive note');
+ setArchiveIcon(article.querySelector('.archive-note'),!!n.archivedAt);
  const hasEdited=!sameMinute(n.createdAt,n.updatedAt);
  article.querySelector('.note-dates').classList.toggle('has-edited',hasEdited);
  setDateRow(article.querySelector('.date-created'),n.createdAt,'Created');
@@ -459,7 +476,7 @@ function updateNoteArticle(article,n){
   const ro=document.createElement('span');ro.className='read-only';ro.title='Read only';ro.setAttribute('aria-label','Read only');
   const roLabel=document.createElement('span');roLabel.className='read-only-label';roLabel.textContent='Read only';
   const roIcon=document.createElement('span');roIcon.className='read-only-icon';roIcon.setAttribute('aria-hidden','true');
-  roIcon.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
+  roIcon.innerHTML=icon('lock');
   ro.append(roLabel,roIcon);metadata.append(ro);
  }
  if($('searchInput').value.trim()){
@@ -488,24 +505,26 @@ function makeNoteArticle(n){
  article.className='note'+(editId===n.id&&editing?' expanded':'');article.dataset.id=n.id;
  const head=document.createElement('div');head.className='note-head';head.tabIndex=0;
  head.setAttribute('role','button');head.setAttribute('aria-expanded',String(editId===n.id&&editing));
- head.title='Open note (Enter)';
+ head.title=editId===n.id&&editing?'Close note':'Open note (Enter)';
  head.onclick=()=>{if(editing&&editId===n.id){closeEditor();return;}navigate(noteHash(n.id),{focus:true,preserveScroll:true});};
  head.onkeydown=e=>{if(e.target!==head)return;if(e.key==='Enter'||e.key===' '){e.preventDefault();head.click();}};
  const main=document.createElement('div');main.className='note-main';
  const title=document.createElement('div');title.className='note-title';
  const excerpt=document.createElement('div');excerpt.className='note-excerpt';
  const metadata=document.createElement('div');metadata.className='note-meta';
- main.append(title,excerpt);
+ const line=document.createElement('div');line.className='note-line';
+ const disclosure=document.createElement('span');disclosure.className='note-disclosure';disclosure.innerHTML=icon('expand');
+ line.append(title,disclosure);main.append(line,excerpt);
  const side=document.createElement('div');side.className='note-side';
  const tools=document.createElement('div');tools.className='note-tools';
  const archive=document.createElement('button');archive.className='icon-btn flat archive-note';archive.type='button';
  archive.onclick=e=>{e.stopPropagation();archiveNote(n.id)};
  const copy=document.createElement('button');copy.className='icon-btn flat copy-note';copy.type='button';
  copy.title='Copy entire note';copy.setAttribute('aria-label','Copy entire note');
- copy.innerHTML="<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"8\" y=\"8\" width=\"12\" height=\"12\" rx=\"2\"/><path d=\"M4 16V5a2 2 0 0 1 2-2h11\"/></svg>";
+ copy.innerHTML=icon('copy');
  copy.onclick=e=>{e.stopPropagation();copyNoteText(n.id)};
  const del=document.createElement('button');del.className='icon-btn flat delete-note';del.type='button';
- del.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';del.title='Delete note';del.setAttribute('aria-label','Delete note');
+ del.innerHTML=icon('delete');del.title='Delete note';del.setAttribute('aria-label','Delete note');
  del.onclick=e=>{e.stopPropagation();deleteNote(n.id)};
  tools.append(copy,archive,del);
  const origin=document.createElement('div');origin.className='device-name';
@@ -614,9 +633,8 @@ function openEditor(id=null,focus=true){
  $('copyNoteButton').classList.toggle('hidden',!n);
  $('archiveButton').classList.toggle('hidden',!n);
  $('deleteNoteButton').classList.toggle('hidden',!n);
- $('archiveButton').textContent=n?.archivedAt?'↶':'▣';
- $('archiveButton').title=n?.archivedAt?'Restore note':'Archive note';
- $('archiveButton').setAttribute('aria-label',n?.archivedAt?'Restore note':'Archive note');
+ setArchiveIcon($('archiveButton'),!!n?.archivedAt);
+ $('doneButton').innerHTML=(n?icon('collapse'):'')+'Close';
  $('editorStatus').textContent=readOnly?'':'Autosave';
  renderList(true);
  if(!readOnly&&focus){
@@ -661,6 +679,7 @@ function onText(){
  notes.set(n.id,n);
  persistNote(n);
  $('archiveButton').classList.remove('hidden');
+ $('copyNoteButton').classList.remove('hidden');
  $('deleteNoteButton').classList.remove('hidden');
  $('editorMeta').textContent=metaText(n);
  updateVisibleNote(n);
@@ -795,9 +814,7 @@ async function pull(force=false){
     if(n.originDeviceId!==device.deviceId){
      $('readOnlyFull').value=n.content;updateEditorLinks(n.content);$('editorMeta').textContent=metaText(n);
     }
-    $('archiveButton').textContent=n.archivedAt?'↶':'▣';
-    $('archiveButton').title=n.archivedAt?'Restore note':'Archive note';
-    $('archiveButton').setAttribute('aria-label',n.archivedAt?'Restore note':'Archive note');
+    setArchiveIcon($('archiveButton'),!!n.archivedAt);
    }
   }
   renderList();
@@ -842,7 +859,10 @@ function connectSocket(){
 }
 function setSearchOpen(value){
  if(isDesktop()){searchOpen=true;$('searchRow').classList.add('open');$('searchInput').focus();return}
- searchOpen=value;$('searchRow').classList.toggle('open',searchOpen);$('searchToggle').textContent=searchOpen?'×':'⌕';$('searchToggle').title=searchOpen?'Close search':'Search';
+ searchOpen=value;$('searchRow').classList.toggle('open',searchOpen);
+ const toggle=$('searchToggle'),label=searchOpen?'Close search':'Search';
+ toggle.innerHTML=icon(searchOpen?'delete':'search');toggle.title=label;
+ toggle.setAttribute('aria-expanded',String(searchOpen));toggle.setAttribute('aria-label',label);
  if(searchOpen)$('searchInput').focus();else{$('searchInput').value='';renderList()}
 }
 function updateSticky(){
@@ -895,13 +915,20 @@ $('loginForm').onsubmit=async e=>{
   device=result;await saveSetting('device',result);await boot();
  }catch(e){$('loginError').textContent=e.message}finally{$('loginButton').disabled=false}
 };
-$('quickAdd').onclick=()=>navigate(newHash(selected),{focus:true,preserveScroll:true});
-$('desktopNew').onclick=()=>navigate(newHash(selected),{focus:true,preserveScroll:true});
+for(const id of ['quickAdd','stickyAdd','desktopNew']){
+ $(id).onclick=()=>navigate(newHash(selected),{focus:true,preserveScroll:true});
+}
+$('quickAdd').insertAdjacentHTML('afterbegin',icon('add'));
+$('stickyAdd').innerHTML=icon('add');
+$('copyNoteButton').innerHTML=icon('copy');
+$('searchToggle').innerHTML=icon('search');
+$('renameCategory').innerHTML=icon('rename');
+$('deleteCategory').innerHTML=icon('delete');
+$('deleteNoteButton').innerHTML=icon('delete');
 $('noteText').addEventListener('input',onText);
 $('archiveButton').onclick=()=>{if(editId)archiveNote(editId)};
 $('deleteNoteButton').onclick=()=>{if(editId)deleteNote(editId)};
 $('copyNoteButton').onclick=()=>{if(editId)copyNoteText(editId)};
-$('archiveButton').title='Archive / restore (Alt+A)';
 $('doneButton').onclick=closeEditor;
 $('renameCategory').onclick=()=>renameCategory();
 $('deleteCategory').onclick=()=>deleteCategory();

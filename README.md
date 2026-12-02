@@ -8,7 +8,7 @@ Deployment credentials, access codes, the `SETUP_CODE_HASH` binding, and note co
 
 ## Features
 
-- Mobile: sticky category strip; quick add moves to the top-right on scroll.
+- Mobile: New note opens inline below Current / Archive. The sticky category strip offers a quick-add button on scroll.
 - Inline mobile editor; read-only notes expand to show full text once.
 - Desktop: resizable three-pane layout, persistent pane widths, new-note action at the top of the detail pane.
 - Hover over desktop categories to rename or delete.
