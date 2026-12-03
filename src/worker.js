@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { HTML } from './ui.js';
 import { PNG_BASE64 } from './icon-data.js';
+import { mainManifest, quickManifest, svgIcon } from './web.js';
 
 const DAY = 86400000;
 const SESSION_DAYS = 180;
@@ -33,40 +34,6 @@ function randomToken() {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-const mainManifest=JSON.stringify({
-  id:'/',name:'MyNote',short_name:'MyNote',description:'Private offline-first notes',lang:'en',
-  start_url:'/',scope:'/',display:'standalone',display_override:['standalone'],
-  background_color:'#1c548c',theme_color:'#111a27',
-  icons:[
-    {src:'/icon-192.png',sizes:'192x192',type:'image/png',purpose:'any'},
-    {src:'/icon-512.png',sizes:'512x512',type:'image/png',purpose:'any'}
-  ],
-  shortcuts:[{
-    name:'Quick add note',short_name:'New note',description:'Create a new note immediately',
-    url:'/#/new',icons:[{src:'/quick-192.png',sizes:'192x192',type:'image/png'}]
-  }]
-});
-const quickManifest=JSON.stringify({
-  id:'/quick-add',name:'MyNote Quick Add',short_name:'Quick Note',description:'Start writing a note instantly',
-  lang:'en',start_url:'/quick-add#/new',scope:'/quick-add',display:'standalone',
-  background_color:'#075961',theme_color:'#075961',
-  icons:[
-    {src:'/quick-192.png',sizes:'192x192',type:'image/png',purpose:'any'},
-    {src:'/quick-512.png',sizes:'512x512',type:'image/png',purpose:'any'}
-  ]
-});
-function svgIcon(quick=false){
- const bg=quick?'#075961':'#1c548c',accent=quick?'#25b99e':'#ffbd55';
- const center=quick?
-   '<path d="M138 122v30M123 137h30" stroke="white" stroke-width="9" stroke-linecap="round"/>':
-   '<path d="m124 149 4-15 17-17 10 10-17 17-14 5Z" fill="white"/>';
- return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">'+
-  '<rect width="192" height="192" rx="37" fill="'+bg+'"/>'+
-  '<path d="M58 28h56l31 31v93a12 12 0 0 1-12 12H58a12 12 0 0 1-12-12V40a12 12 0 0 1 12-12Z" fill="#f8fcff"/>'+
-  '<path d="M114 28v22a9 9 0 0 0 9 9h22" fill="#bad8ec"/>'+
-  '<path d="M66 82h50M66 104h50M66 126h34" stroke="#4b819f" stroke-width="8" stroke-linecap="round"/>'+
-  '<circle cx="138" cy="136" r="30" fill="'+bg+'"/><circle cx="138" cy="136" r="24" fill="'+accent+'"/>'+center+'</svg>';
-}
 function pngResponse(name){
  const binary=atob(PNG_BASE64[name]);
  const data=Uint8Array.from(binary,c=>c.charCodeAt(0));
@@ -88,6 +55,11 @@ export default {
     try {
       const url = new URL(request.url);
       const path = url.pathname;
+      const pagesOrigin = url.hostname.startsWith('mynote-api.')
+        ? 'https://mynote.' + url.host.slice('mynote-api.'.length)
+        : null;
+      if (path.startsWith('/api/')) return await serveApi(request, env, url, pagesOrigin);
+      if (pagesOrigin) return fail('Not found', 404);
       if (request.method === 'GET' && (path === '/' || path === '/index.html' || path === '/quick-add')) {
         const nonce = randomToken();
         let html=HTML.replace('__NONCE__', nonce);
@@ -121,73 +93,110 @@ export default {
       if (request.method === 'GET' && path === '/sw.js') {
         return new Response(sw, { headers: { 'content-type': 'text/javascript', 'cache-control': 'no-cache' } });
       }
-      if (!path.startsWith('/api/')) return fail('Not found', 404);
-      if (!env.STORE) return fail('Storage not configured', 503);
-      if (!['GET','POST','PUT','PATCH','DELETE'].includes(request.method)) return fail('Method not allowed', 405);
-      if (request.method !== 'GET') {
-        const origin = request.headers.get('origin');
-        if (!origin || origin !== url.origin) return fail('Invalid origin', 403);
-      }
-      const stub = env.STORE.get(env.STORE.idFromName('private-single-user'));
-      if (path === '/api/login' && request.method === 'POST') {
-        if (!env.SETUP_CODE_HASH) return fail('Access code is not configured', 503);
-        const body = await request.json();
-        const valid = equalHex(await sha256(String(body.code || '')), env.SETUP_CODE_HASH);
-        if (!valid) return fail('Invalid access code', 401);
-        const token = randomToken();
-        const tokenHash = await sha256(token);
-        const reply = await forward(stub, '/internal/login', 'POST', {
-          tokenHash, knownDeviceId: String(body.knownDeviceId || '').slice(0, 80),
-          name: safeName(body.name)
-        });
-        if (!reply.ok) return reply;
-        const device = await reply.json();
-        return json(device, 200, { 'set-cookie': sessionCookie(token) });
-      }
-      const token = cookieValue(request);
-      if (!token) return fail('Unauthorized', 401);
-      const tokenHash = await sha256(token);
-      const sessionReply = await forward(stub, '/internal/verify', 'POST', { tokenHash });
-      if (!sessionReply.ok) return fail('Session expired. Sign in again', 401);
-      const session = await sessionReply.json();
-      const device = session.device;
-      if (path === '/api/me' && request.method === 'GET') {
-        return json({ ...device, expiresAt: session.expiresAt }, 200, { 'set-cookie': sessionCookie(token) });
-      }
-      if (path === '/api/logout' && request.method === 'POST') {
-        await forward(stub, '/internal/logout', 'POST', { tokenHash });
-        return json({ ok:true }, 200, { 'set-cookie': 'mynote_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0' });
-      }
-      if (path === '/api/stream' && request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
-        if (request.headers.get('origin') !== url.origin) return fail('Invalid origin', 403);
-        return stub.fetch(new Request('https://mynote.internal/internal/stream', { headers: { Upgrade: 'websocket' } }));
-      }
-      let internal, method = request.method, body;
-      if (path === '/api/state' && method === 'GET') {
-        internal = '/internal/state?version=' + encodeURIComponent(url.searchParams.get('version') || '0');
-      } else if (path === '/api/note' && method === 'PUT') {
-        internal = '/internal/note'; body = { ...await request.json(), device };
-      } else if (path === '/api/note' && method === 'DELETE') {
-        internal = '/internal/note'; body = await request.json();
-      } else if (path === '/api/archive' && method === 'PATCH') {
-        internal = '/internal/archive'; body = { ...await request.json(), device };
-      } else if (path === '/api/category' && ['POST','PATCH','DELETE'].includes(method)) {
-        internal = '/internal/category'; body = { ...await request.json(), device };
-      } else if (path === '/api/device' && method === 'PATCH') {
-        internal = '/internal/device'; body = { ...await request.json(), tokenHash, device };
-      } else {
-        return fail('Not found', 404);
-      }
-      const response = await forward(stub, internal, method, body);
-      const h = new Headers(response.headers);
-      h.set('cache-control', 'no-store');
-      h.set('set-cookie', sessionCookie(token));
-      return new Response(response.body, { status: response.status, headers: h });
-    } catch (e) {
+      return fail('Not found', 404);
+    } catch {
       return fail('Unable to process request', 500);
     }
   }
 };
+
+async function serveApi(request, env, url, pagesOrigin) {
+  const origin = request.headers.get('origin');
+  const fromPages = pagesOrigin !== null && origin === pagesOrigin;
+  const trustedOrigin = fromPages || origin === url.origin;
+  const methods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+  let response;
+  try {
+    if (request.method === 'OPTIONS' && fromPages && methods.includes(request.headers.get('Access-Control-Request-Method'))) {
+      response = new Response(null, {
+        status: 204,
+        headers: {
+          'Access-Control-Allow-Methods': methods.join(', '),
+          'Access-Control-Allow-Headers': 'Content-Type',
+          'Access-Control-Max-Age': '600'
+        }
+      });
+    } else if (origin && !trustedOrigin) {
+      response = fail('Invalid origin', 403);
+    } else {
+      response = await handleApi(request, env, url.pathname, url.searchParams, trustedOrigin);
+    }
+  } catch {
+    response = fail('Unable to process request', 500);
+  }
+  if (!pagesOrigin || response.status === 101) return response;
+
+  const headers = new Headers(response.headers);
+  headers.append('Vary', 'Origin');
+  if (fromPages) {
+    headers.set('Access-Control-Allow-Origin', pagesOrigin);
+    headers.set('Access-Control-Allow-Credentials', 'true');
+  }
+  return new Response(response.body, { status: response.status, headers });
+}
+
+async function handleApi(request, env, path, searchParams, trustedOrigin) {
+  if (!env.STORE) return fail('Storage not configured', 503);
+  if (!['GET','POST','PUT','PATCH','DELETE'].includes(request.method)) return fail('Method not allowed', 405);
+  if (request.method !== 'GET') {
+    if (!trustedOrigin) return fail('Invalid origin', 403);
+  }
+  const stub = env.STORE.get(env.STORE.idFromName('private-single-user'));
+  if (path === '/api/login' && request.method === 'POST') {
+    if (!env.SETUP_CODE_HASH) return fail('Access code is not configured', 503);
+    const body = await request.json();
+    const valid = equalHex(await sha256(String(body.code || '')), env.SETUP_CODE_HASH);
+    if (!valid) return fail('Invalid access code', 401);
+    const token = randomToken();
+    const tokenHash = await sha256(token);
+    const reply = await forward(stub, '/internal/login', 'POST', {
+      tokenHash, knownDeviceId: String(body.knownDeviceId || '').slice(0, 80),
+      name: safeName(body.name)
+    });
+    if (!reply.ok) return reply;
+    const device = await reply.json();
+    return json(device, 200, { 'set-cookie': sessionCookie(token) });
+  }
+  const token = cookieValue(request);
+  if (!token) return fail('Unauthorized', 401);
+  const tokenHash = await sha256(token);
+  const sessionReply = await forward(stub, '/internal/verify', 'POST', { tokenHash });
+  if (!sessionReply.ok) return fail('Session expired. Sign in again', 401);
+  const session = await sessionReply.json();
+  const device = session.device;
+  if (path === '/api/me' && request.method === 'GET') {
+    return json({ ...device, expiresAt: session.expiresAt }, 200, { 'set-cookie': sessionCookie(token) });
+  }
+  if (path === '/api/logout' && request.method === 'POST') {
+    await forward(stub, '/internal/logout', 'POST', { tokenHash });
+    return json({ ok:true }, 200, { 'set-cookie': 'mynote_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0' });
+  }
+  if (path === '/api/stream' && request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
+    if (!trustedOrigin) return fail('Invalid origin', 403);
+    return stub.fetch(new Request('https://mynote.internal/internal/stream', { headers: { Upgrade: 'websocket' } }));
+  }
+  let internal, method = request.method, body;
+  if (path === '/api/state' && method === 'GET') {
+    internal = '/internal/state?version=' + encodeURIComponent(searchParams.get('version') || '0');
+  } else if (path === '/api/note' && method === 'PUT') {
+    internal = '/internal/note'; body = { ...await request.json(), device };
+  } else if (path === '/api/note' && method === 'DELETE') {
+    internal = '/internal/note'; body = await request.json();
+  } else if (path === '/api/archive' && method === 'PATCH') {
+    internal = '/internal/archive'; body = { ...await request.json(), device };
+  } else if (path === '/api/category' && ['POST','PATCH','DELETE'].includes(method)) {
+    internal = '/internal/category'; body = { ...await request.json(), device };
+  } else if (path === '/api/device' && method === 'PATCH') {
+    internal = '/internal/device'; body = { ...await request.json(), tokenHash, device };
+  } else {
+    return fail('Not found', 404);
+  }
+  const response = await forward(stub, internal, method, body);
+  const h = new Headers(response.headers);
+  h.set('cache-control', 'no-store');
+  h.set('set-cookie', sessionCookie(token));
+  return new Response(response.body, { status: response.status, headers: h });
+}
 
 export class MyNoteStore extends DurableObject {
   constructor(ctx, env) {

@@ -192,13 +192,14 @@ export const HTML = String.raw`<!doctype html>
 <h1>MyNote</h1><p>Private notes</p>
 <label for="deviceName">Device name</label><input id="deviceName" class="text-input" maxlength="50" placeholder="Android phone" autocomplete="nickname" required>
 <label for="loginCode">Access code</label><input id="loginCode" class="text-input" type="password" autocomplete="off" required>
+<details id="deviceRecovery" class="hidden"><summary>Keep an existing device</summary><label for="recoverDeviceId">Device ID</label><input id="recoverDeviceId" class="text-input" maxlength="36" autocomplete="off" spellcheck="false" placeholder="Paste the ID copied from the old MyNote"></details>
 <div id="loginError" class="error-text" role="alert"></div><button id="loginButton" class="btn primary" type="submit">Sign in</button>
 </form>
 </section>
 <div id="app" class="app-wrap hidden">
 <header class="top">
 <div class="top-left"><strong class="brand">MyNote</strong><span id="saveStatus" class="status" aria-live="polite"></span></div>
-<div class="top-right"><div class="app-actions"><button id="appMenuButton" class="btn flat" aria-expanded="false" aria-controls="appMenu">App</button><div id="appMenu" class="app-menu hidden"><button id="installAction" class="btn" type="button">Install this app</button><a id="quickAppAction" class="btn" href="/quick-add" target="_blank" rel="noopener">Quick Add app</a><button id="copyViewLink" class="btn" type="button">Copy view link</button><p>若無安裝提示，請從瀏覽器選單選擇 Install app／Add to Home screen。</p></div></div><button id="deviceButton" class="btn flat">Device</button><button id="logoutButton" class="btn flat">Sign out</button></div>
+<div class="top-right"><div class="app-actions"><button id="appMenuButton" class="btn flat" aria-expanded="false" aria-controls="appMenu">App</button><div id="appMenu" class="app-menu hidden"><button id="installAction" class="btn" type="button">Install this app</button><a id="quickAppAction" class="btn" href="/quick-add" target="_blank" rel="noopener">Quick Add app</a><button id="copyViewLink" class="btn" type="button">Copy view link</button><button id="copyDeviceId" class="btn" type="button">Copy device ID</button><p>若無安裝提示，請從瀏覽器選單選擇 Install app／Add to Home screen。</p></div></div><button id="deviceButton" class="btn flat">Device</button><button id="logoutButton" class="btn flat">Sign out</button></div>
 </header>
 <main class="workspace" id="workspace">
 <aside class="sidebar" id="sidebar">
@@ -253,7 +254,9 @@ function setArchiveIcon(button,archived){
 }
 let db=null,device=null,categories=[{id:'inbox',name:'Inbox'}],notes=new Map(),remoteVersion=0,selected='inbox',archivedView=false,editId=null,editing=false,editingDraft=false,persistChain=Promise.resolve(),syncing=false,pulling=false,socket=null,reconnectTimer,searchOpen=false,ready=false;
 let syncTimer, resendNeeded=false, repullNeeded=false, localSaveError=null, editorWasNew=false, editSessionTime=0, installPrompt=null;
-const isQuickApp=location.pathname==='/quick-add';
+const apiOrigin=document.querySelector('meta[name="mynote-api-origin"]')?.content||location.origin;
+const appRoot=new URL(document.querySelector('meta[name="mynote-app-root"]')?.content||'/',location.href);
+const isQuickApp=/\/quick-add(?:\/|\/index\.html)?$/.test(location.pathname);
 const WEEK=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 function status(message,error=false){$('saveStatus').textContent=message;$('saveStatus').title=message;$('saveStatus').classList.toggle('error',error);$('editorStatus').textContent=editing&&editId&&notes.get(editId)?.originDeviceId===device?.deviceId?message:'';}
 
@@ -353,7 +356,7 @@ function tx(names,mode='readonly'){try{return db.transaction(names,mode,{durabil
 async function getAll(name){return req(tx([name]).objectStore(name).getAll())}
 async function setting(key){return (await req(tx(['settings']).objectStore('settings').get(key)))?.value}
 async function saveSetting(key,value){const t=tx(['settings'],'readwrite');t.objectStore('settings').put({key,value});await done(t)}
-async function api(path,method='GET',body){const r=await fetch('/api'+path,{method,credentials:'same-origin',headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined,cache:'no-store'});let j={};try{j=await r.json()}catch{};if(!r.ok){const e=Error(j.error||'Request failed');e.status=r.status;throw e}return j}
+async function api(path,method='GET',body){const r=await fetch(apiOrigin+'/api'+path,{method,credentials:'include',headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined,cache:'no-store'});let j={};try{j=await r.json()}catch{};if(!r.ok){const e=Error(j.error||'Request failed');e.status=r.status;throw e}return j}
 function sameDay(a,b){return new Date(a).toDateString()===new Date(b).toDateString()}
 function sameMinute(a,b){return Math.floor(a/60000)===Math.floor(b/60000)}
 function stamp(ts,withDate=true,numericWeekday=false){
@@ -851,7 +854,7 @@ function connectSocket(){
  if(!device||!navigator.onLine)return;
  if(socket&&[WebSocket.OPEN,WebSocket.CONNECTING].includes(socket.readyState))return;
  try{
-  socket=new WebSocket(location.origin.replace(/^http/,'ws')+'/api/stream');
+  socket=new WebSocket(apiOrigin.replace(/^http/,'ws')+'/api/stream');
   socket.onmessage=()=>pull(true);
   socket.onclose=()=>{socket=null;clearTimeout(reconnectTimer);reconnectTimer=setTimeout(connectSocket,6000)};
   socket.onerror=()=>{try{socket.close()}catch{}};
@@ -887,10 +890,11 @@ function showLogin(){
  $('app').classList.add('hidden');$('loginPage').classList.remove('hidden');$('deviceName').value=localStorage.getItem('mynote-device-label')||(/Android/i.test(navigator.userAgent)?'Android phone':'Windows PC');
 }
 async function boot(){
- if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+ if('serviceWorker' in navigator)navigator.serviceWorker.register(new URL('sw.js',appRoot)).catch(()=>{});
  if(!db)db=await openDB();
  try{await navigator.storage?.persist?.()}catch{}
  const cached=await setting('device');
+ $('deviceRecovery').classList.toggle('hidden',apiOrigin===location.origin||!!cached);
  let me;
  try{me=await api('/me')}catch(e){if(!navigator.onLine&&cached)me=cached;else{showLogin();return}}
  device=me;await saveSetting('device',device);
@@ -910,7 +914,10 @@ $('loginForm').onsubmit=async e=>{
  try{
   if(!db)db=await openDB();
   const cached=await setting('device'),name=$('deviceName').value.trim()||'My device';
-  const result=await api('/login','POST',{code:$('loginCode').value,name,knownDeviceId:cached?.deviceId});
+  const recovery=$('recoverDeviceId').value.trim();
+  if(recovery&&!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(recovery))throw Error('Enter a valid device ID');
+  const result=await api('/login','POST',{code:$('loginCode').value,name,knownDeviceId:cached?.deviceId||recovery});
+  $('recoverDeviceId').value='';
   $('loginCode').value='';localStorage.setItem('mynote-device-label',name);
   device=result;await saveSetting('device',result);await boot();
  }catch(e){$('loginError').textContent=e.message}finally{$('loginButton').disabled=false}
@@ -1006,8 +1013,14 @@ $('appMenuButton').onclick=()=>{
  menu.classList.toggle('hidden',!opening);
  $('appMenuButton').setAttribute('aria-expanded',String(opening));
 };
-$('quickAppAction').href=isQuickApp?'/':'/quick-add';
+$('quickAppAction').href=new URL(isQuickApp?'':(apiOrigin===location.origin?'quick-add':'quick-add/'),appRoot).href;
 $('quickAppAction').textContent=isQuickApp?'Open main MyNote installer':'Open Quick Add installer';
+$('copyDeviceId').onclick=async()=>{
+ if(!device)return;
+ try{await navigator.clipboard.writeText(device.deviceId);status('Device ID copied')}
+ catch{status('Unable to copy the device ID',true)}
+ $('appMenu').classList.add('hidden');
+};
 $('copyViewLink').onclick=async()=>{
  try{await navigator.clipboard.writeText(location.href);status('View link copied')}
  catch{status('Unable to copy the link',true)}

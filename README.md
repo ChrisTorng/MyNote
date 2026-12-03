@@ -2,9 +2,9 @@
 
 Fast, private, plain-text notes for Android Edge and desktop browsers.
 
-This repository is an example of a self-hosted, personal notes app. Each user deploys their own Cloudflare Worker and SQLite-backed Durable Object. No public demo is offered because the maintainer's live instance is private.
+This repository contains a self-hosted personal notes app. GitHub Pages serves the browser interface, and a Cloudflare Worker provides the authenticated API and SQLite-backed Durable Object. The static frontend contains no notes.
 
-Deployment credentials, access codes, the `SETUP_CODE_HASH` binding, and note contents must be kept outside Git. The repository contains application code, not a copy of the maintainer's live Durable Object data. The application URL is intentionally not advertised.
+Keep deployment credentials, access codes, the `SETUP_CODE_HASH` binding, and note contents outside Git.
 
 ## Features
 
@@ -48,6 +48,17 @@ Hover a control for its shortcut.
 
 Worker: `mynote`; Durable Object: `STORE` / `MyNoteStore`; login hash binding: `SETUP_CODE_HASH`.
 
-Use the official GitHub connector for source changes and the Cloudflare connector to deploy.
+### Web frontend
+
+1. In **Settings → Pages**, set the publishing source to **GitHub Actions**.
+2. Set a custom domain of the form `mynote.example.com`. Add a DNS-only CNAME to your GitHub Pages host and enable HTTPS.
+3. Assign the sibling hostname `mynote-api.example.com` as a Custom Domain of the existing Worker. The API hostname only serves API routes and allows browser requests from its corresponding `mynote.example.com` origin. Both use the same registrable domain so the session cookie remains `HttpOnly; Secure; SameSite=Strict`.
+4. For a fork, set the desired API origin in the Pages workflow as `MYNOTE_API_ORIGIN`. Run the Pages workflow. Changes to the frontend on `main` trigger future builds.
+
+Run `node scripts/build-pages.mjs` to generate the Pages files in `dist/`. The Cloudflare Worker only needs to be deployed when its API or compatibility routes change. When deploying it, retain the existing bindings and Durable Object namespace.
+
+### Existing browsers and installed PWAs
+
+On the old MyNote address, wait for **Synced**, then copy the device ID from **App → Copy device ID**. Open the new frontend and enter that ID under **Keep an existing device** along with the access code. This retains editing rights for notes originally created on that browser. Install the main and Quick Add PWAs again from the new address. The existing Worker address continues to support installed clients and any local notes still waiting to sync.
 
 **Limitations:** No end-to-end encryption or independent backup. Server-side note content is plaintext. Live Android/Windows interaction tests have not been completed.
