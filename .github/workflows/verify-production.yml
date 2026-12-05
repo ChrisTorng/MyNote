@@ -1,0 +1,45 @@
+name: Verify MyNote production routing
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/verify-production.yml'
+  workflow_dispatch:
+  workflow_run:
+    workflows: [Deploy MyNote web to GitHub Pages, Deploy MyNote Worker]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify static pages and API on the production origin
+        run: |
+          set -eu
+          base=https://mynote.christorng.idv.tw
+          verify() {
+            curl -fsS --max-time 15 "$base/" -o /tmp/mynote-home.html || return 1
+            grep -Fq 'name="mynote-api-origin" content=""' /tmp/mynote-home.html || return 1
+            curl -fsS --max-time 15 "$base/quick-add/" -o /tmp/mynote-quick.html || return 1
+            grep -Fq 'MyNote - Quick Add' /tmp/mynote-quick.html || return 1
+            status=$(curl -sS --max-time 15 -D /tmp/mynote-headers -o /tmp/mynote-api.json -w '%{http_code}' "$base/api/me") || return 1
+            test "$status" = 401 || return 1
+            grep -Fq '"Unauthorized"' /tmp/mynote-api.json || return 1
+            grep -iq '^cache-control:.*no-store' /tmp/mynote-headers || return 1
+            status=$(curl -sS --max-time 15 -H 'Origin: https://example.invalid' -o /tmp/mynote-origin.json -w '%{http_code}' "$base/api/me") || return 1
+            test "$status" = 403 || return 1
+            grep -Fq '"Invalid origin"' /tmp/mynote-origin.json || return 1
+          }
+          for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            if verify; then
+              echo 'Verified: GitHub Pages main and Quick Add, same-origin Worker API, unauthorized and invalid-origin rejection.'
+              exit 0
+            fi
+            echo "Production verification attempt $attempt failed"
+            sleep 10
+          done
+          exit 1
