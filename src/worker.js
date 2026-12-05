@@ -23,8 +23,8 @@ function cookieValue(request) {
   const match = cookie.match(/(?:^|;\s*)mynote_session=([A-Za-z0-9_-]{40,100})/);
   return match ? match[1] : null;
 }
-function sessionCookie(token) {
-  return 'mynote_session=' + token + '; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=' + (SESSION_DAYS * 86400);
+function sessionCookie(token, path = '/') {
+  return 'mynote_session=' + token + '; Path=' + path + '; HttpOnly; Secure; SameSite=Strict; Max-Age=' + (SESSION_DAYS * 86400);
 }
 function randomToken() {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
@@ -100,6 +100,7 @@ async function serveApi(request, env, url, pagesOrigin) {
 }
 
 async function handleApi(request, env, path, searchParams, trustedOrigin) {
+  const cookiePath = new URL(request.url).hostname === 'mynote.christorng.idv.tw' ? '/api/' : '/';
   if (!env.STORE) return fail('Storage not configured', 503);
   if (!['GET','POST','PUT','PATCH','DELETE'].includes(request.method)) return fail('Method not allowed', 405);
   if (request.method !== 'GET') {
@@ -119,7 +120,7 @@ async function handleApi(request, env, path, searchParams, trustedOrigin) {
     });
     if (!reply.ok) return reply;
     const device = await reply.json();
-    return json(device, 200, { 'set-cookie': sessionCookie(token) });
+    return json(device, 200, { 'set-cookie': sessionCookie(token, cookiePath) });
   }
   const token = cookieValue(request);
   if (!token) return fail('Unauthorized', 401);
@@ -129,11 +130,11 @@ async function handleApi(request, env, path, searchParams, trustedOrigin) {
   const session = await sessionReply.json();
   const device = session.device;
   if (path === '/api/me' && request.method === 'GET') {
-    return json({ ...device, expiresAt: session.expiresAt }, 200, { 'set-cookie': sessionCookie(token) });
+    return json({ ...device, expiresAt: session.expiresAt }, 200, { 'set-cookie': sessionCookie(token, cookiePath) });
   }
   if (path === '/api/logout' && request.method === 'POST') {
     await forward(stub, '/internal/logout', 'POST', { tokenHash });
-    return json({ ok:true }, 200, { 'set-cookie': 'mynote_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0' });
+    return json({ ok:true }, 200, { 'set-cookie': 'mynote_session=; Path=' + cookiePath + '; HttpOnly; Secure; SameSite=Strict; Max-Age=0' });
   }
   if (path === '/api/stream' && request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
     if (!trustedOrigin) return fail('Invalid origin', 403);
@@ -158,7 +159,7 @@ async function handleApi(request, env, path, searchParams, trustedOrigin) {
   const response = await forward(stub, internal, method, body);
   const h = new Headers(response.headers);
   h.set('cache-control', 'no-store');
-  h.set('set-cookie', sessionCookie(token));
+  h.set('set-cookie', sessionCookie(token, cookiePath));
   return new Response(response.body, { status: response.status, headers: h });
 }
 

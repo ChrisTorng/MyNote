@@ -894,7 +894,7 @@ async function boot(){
  if(!db)db=await openDB();
  try{await navigator.storage?.persist?.()}catch{}
  const cached=await setting('device');
- $('deviceRecovery').classList.toggle('hidden',apiOrigin===location.origin||!!cached);
+ $('deviceRecovery').classList.toggle('hidden',!!cached);
  let me;
  try{me=await api('/me')}catch(e){if(!navigator.onLine&&cached)me=cached;else{showLogin();return}}
  device=me;await saveSetting('device',device);
@@ -1013,7 +1013,7 @@ $('appMenuButton').onclick=()=>{
  menu.classList.toggle('hidden',!opening);
  $('appMenuButton').setAttribute('aria-expanded',String(opening));
 };
-$('quickAppAction').href=new URL(isQuickApp?'':(apiOrigin===location.origin?'quick-add':'quick-add/'),appRoot).href;
+$('quickAppAction').href=new URL(isQuickApp?'':'quick-add/',appRoot).href;
 $('quickAppAction').textContent=isQuickApp?'Open main MyNote installer':'Open Quick Add installer';
 $('copyDeviceId').onclick=async()=>{
  if(!device)return;

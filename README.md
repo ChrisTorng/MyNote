@@ -51,21 +51,21 @@ Worker: `mynote`; Durable Object: `STORE` / `MyNoteStore`; login hash binding: `
 ### Production deployment (one-time setup)
 
 Production frontend: `https://mynote.christorng.idv.tw`  
-Production API: `https://mynote-api.christorng.idv.tw`
+Production API: `https://mynote.christorng.idv.tw/api/`
 
 1. [GitHub Settings → Pages](https://github.com/ChrisTorng/MyNote/settings/pages): select **GitHub Actions** as the source and save the custom domain `mynote.christorng.idv.tw`.
-2. In Cloudflare DNS, add a DNS-only CNAME: `mynote` → `christorng.github.io`. Enable **Enforce HTTPS** in GitHub Pages after DNS and certificate validation. Do not publish the DNS record before claiming the custom domain in GitHub.
-3. In the existing Cloudflare Worker `mynote`, add `mynote-api.christorng.idv.tw` under **Settings → Domains & Routes → Add → Custom Domain**. Cloudflare manages this hostname's DNS and TLS. Do not create a new Worker or Durable Object.
+2. In Cloudflare DNS, add a proxied CNAME: `mynote` → `christorng.github.io`. Enable **Enforce HTTPS** in GitHub Pages after DNS and certificate validation. Do not publish the DNS record before claiming the custom domain in GitHub.
+3. In the existing Cloudflare Worker `mynote`, add Worker Route `mynote.christorng.idv.tw/api/*` under **Settings → Domains & Routes → Add → Route**. All other paths pass through Cloudflare to GitHub Pages. Use Full (strict) TLS. Do not create a new Worker or Durable Object.
 4. Configure [Actions Secrets](https://github.com/ChrisTorng/MyNote/settings/secrets/actions): `CLOUDFLARE_API_TOKEN` (Workers Scripts Edit for the existing account); configure [Actions Variables](https://github.com/ChrisTorng/MyNote/settings/variables/actions): `CLOUDFLARE_ACCOUNT_ID`. Do not rotate or replace the existing access-code hash or storage binding.
 5. Run [Deploy MyNote Worker](https://github.com/ChrisTorng/MyNote/actions/workflows/worker.yml), then [Deploy MyNote web to GitHub Pages](https://github.com/ChrisTorng/MyNote/actions/workflows/pages.yml). Subsequent relevant changes on `main` trigger deployment.
-6. Verify `GET /api/me` on the API hostname returns 401 when unauthenticated; a request from the frontend origin must receive matching CORS and credentials headers. The API hostname root should return 404. Test sign-in, live sync, offline queue, archive/restore, and device recovery before switching installed PWAs. The default github.io site is not a supported signed-in origin.
+6. Verify `GET /api/me` on the API hostname returns 401 when unauthenticated; the frontend root must return the GitHub Pages HTML. Test sign-in, live sync, offline queue, archive/restore, and device recovery before switching installed PWAs. The default github.io site is not a supported signed-in origin.
 
-Both production hostnames use the same registrable domain so the session cookie remains `HttpOnly; Secure; SameSite=Strict`. For a fork, set the repository Actions variable `MYNOTE_API_ORIGIN` and configure matching backend CORS and domains.
+The frontend and API use the same origin. The production session cookie is `HttpOnly; Secure; SameSite=Strict; Path=/api/` to avoid forwarding it to the static origin. Existing browser data and PWA installation stay on the same origin; the first sign-in after the API hostname change may require the access code again, and the cached device ID is reused. For a fork with a different API origin, set `MYNOTE_API_ORIGIN` and configure backend CORS accordingly.
 
-Run `node scripts/build-pages.mjs` locally to generate the Pages files in `dist/`. Worker deployment updates existing code only; retain existing bindings and Durable Object namespace. The legacy Worker no longer serves the browser UI. Its original API hostname is temporarily retained for older Android APKs until those clients have upgraded.
+Run `node scripts/build-pages.mjs` locally to generate the Pages files in `dist/`. Worker deployment updates existing code only; retain existing bindings and Durable Object namespace. The legacy Worker no longer serves the browser UI. The original workers.dev and API subdomain remain temporarily for older Android APKs until those clients have upgraded.
 
 ### Existing browsers and installed PWAs
 
-On the old MyNote address, wait for **Synced**, then copy the device ID from **App → Copy device ID**. Open the new frontend and enter that ID under **Keep an existing device** along with the access code. This retains editing rights for notes originally created on that browser. Install the main and Quick Add PWAs again from the new address. The legacy browser UI has been retired after browser migration; the legacy API is temporarily available for older native Android apps. Upgrade Android in place to v0.3.3 or later before disabling the legacy hostname.
+On the old MyNote address, wait for **Synced**, then copy the device ID from **App → Copy device ID**. Open the new frontend and enter that ID under **Keep an existing device** along with the access code. This retains editing rights for notes originally created on that browser. Install the main and Quick Add PWAs again from the new address. The legacy browser UI has been retired after browser migration; the legacy API is temporarily available for older native Android apps. Upgrade Android in place to v0.3.4 or later before disabling the legacy hostname.
 
 **Limitations:** No end-to-end encryption or independent backup. Server-side note content is plaintext. Live Android/Windows interaction tests have not been completed.

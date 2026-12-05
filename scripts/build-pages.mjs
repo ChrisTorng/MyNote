@@ -7,7 +7,7 @@ import { PNG_BASE64 } from '../src/icon-data.js';
 import { mainManifest, quickManifest, svgIcon } from '../src/web.js';
 
 const output = resolve(fileURLToPath(new URL('../dist/', import.meta.url)));
-const api = new URL(process.env.MYNOTE_API_ORIGIN || 'https://mynote-api.christorng.idv.tw');
+const api = new URL(process.env.MYNOTE_API_ORIGIN || 'https://mynote.christorng.idv.tw');
 if (api.protocol !== 'https:' || api.href !== api.origin + '/' || api.username || api.password) {
   throw new Error('MYNOTE_API_ORIGIN must be an HTTPS origin');
 }
@@ -33,11 +33,11 @@ for (const quick of [false, true]) {
     "manifest-src 'self'",
     "base-uri 'none'",
     "form-action 'none'",
-    'connect-src ' + api.origin + ' wss://' + api.host
+    "connect-src 'self' " + api.origin + ' wss://' + api.host
   ].join('; ');
   let html = HTML.replace('<head>', `<head>
 <meta http-equiv="Content-Security-Policy" content="${policy}">
-<meta name="mynote-api-origin" content="${api.origin}">
+<meta name="mynote-api-origin" content="${process.env.MYNOTE_API_ORIGIN ? api.origin : ''}">
 <meta name="mynote-app-root" content="${prefix}">`)
     .replace(inlineScript, '<script src="' + prefix + scriptFile + '"></script>')
     .replace('href="/manifest.webmanifest"', 'href="' + prefix + manifestFile + '"')
