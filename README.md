@@ -48,14 +48,21 @@ Hover a control for its shortcut.
 
 Worker: `mynote`; Durable Object: `STORE` / `MyNoteStore`; login hash binding: `SETUP_CODE_HASH`.
 
-### Web frontend
+### Production deployment (one-time setup)
 
-1. In **Settings → Pages**, set the publishing source to **GitHub Actions**.
-2. Set a custom domain of the form `mynote.example.com`. Add a DNS-only CNAME to your GitHub Pages host and enable HTTPS.
-3. Assign the sibling hostname `mynote-api.example.com` as a Custom Domain of the existing Worker. The API hostname only serves API routes and allows browser requests from its corresponding `mynote.example.com` origin. Both use the same registrable domain so the session cookie remains `HttpOnly; Secure; SameSite=Strict`.
-4. For a fork, set the desired API origin in the Pages workflow as `MYNOTE_API_ORIGIN`. Run the Pages workflow. Changes to the frontend on `main` trigger future builds.
+Production frontend: `https://mynote.christorng.idv.tw`  
+Production API: `https://mynote-api.christorng.idv.tw`
 
-Run `node scripts/build-pages.mjs` to generate the Pages files in `dist/`. The Cloudflare Worker only needs to be deployed when its API or compatibility routes change. When deploying it, retain the existing bindings and Durable Object namespace.
+1. [GitHub Settings → Pages](https://github.com/ChrisTorng/MyNote/settings/pages): select **GitHub Actions** as the source and save the custom domain `mynote.christorng.idv.tw`.
+2. In Cloudflare DNS, add a DNS-only CNAME: `mynote` → `christorng.github.io`. Enable **Enforce HTTPS** in GitHub Pages after DNS and certificate validation. Do not publish the DNS record before claiming the custom domain in GitHub.
+3. In the existing Cloudflare Worker `mynote`, add `mynote-api.christorng.idv.tw` under **Settings → Domains & Routes → Add → Custom Domain**. Cloudflare manages this hostname's DNS and TLS. Do not create a new Worker or Durable Object.
+4. Configure [Actions Secrets](https://github.com/ChrisTorng/MyNote/settings/secrets/actions): `CLOUDFLARE_API_TOKEN` (Workers Scripts Edit for the existing account); configure [Actions Variables](https://github.com/ChrisTorng/MyNote/settings/variables/actions): `CLOUDFLARE_ACCOUNT_ID`. Do not rotate or replace the existing access-code hash or storage binding.
+5. Run [Deploy MyNote Worker](https://github.com/ChrisTorng/MyNote/actions/workflows/worker.yml), then [Deploy MyNote web to GitHub Pages](https://github.com/ChrisTorng/MyNote/actions/workflows/pages.yml). Subsequent relevant changes on `main` trigger deployment.
+6. Verify `GET /api/me` on the API hostname returns 401 when unauthenticated; a request from the frontend origin must receive matching CORS and credentials headers. The API hostname root should return 404. Test sign-in, live sync, offline queue, archive/restore, and device recovery before switching installed PWAs. The default github.io site is not a supported signed-in origin.
+
+Both production hostnames use the same registrable domain so the session cookie remains `HttpOnly; Secure; SameSite=Strict`. For a fork, set the repository Actions variable `MYNOTE_API_ORIGIN` and configure matching backend CORS and domains.
+
+Run `node scripts/build-pages.mjs` locally to generate the Pages files in `dist/`. Worker deployment updates existing code only; retain existing bindings and Durable Object namespace. The legacy Worker frontend remains available for existing clients and rollback.
 
 ### Existing browsers and installed PWAs
 

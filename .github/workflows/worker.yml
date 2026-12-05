@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
     paths:
+      - '.github/workflows/worker.yml'
+      - '.github/scripts/deploy-worker.mjs'
       - 'src/worker.js'
       - 'src/ui.js'
       - 'src/icon-data.js'

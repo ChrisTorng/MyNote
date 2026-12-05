@@ -31,8 +31,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Build static frontend
+        env:
+          MYNOTE_API_ORIGIN: ${{ vars.MYNOTE_API_ORIGIN || 'https://mynote-api.christorng.idv.tw' }}
+        run: node scripts/build-pages.mjs
       - uses: actions/configure-pages@v5
-      - run: node scripts/build-pages.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
