@@ -7,9 +7,6 @@ on:
       - '.github/workflows/worker.yml'
       - '.github/scripts/deploy-worker.mjs'
       - 'src/worker.js'
-      - 'src/ui.js'
-      - 'src/icon-data.js'
-      - 'src/web.js'
 permissions:
   contents: read
 concurrency:
@@ -26,10 +23,9 @@ jobs:
         with:
           node-version: '22'
       - run: node --experimental-default-type=module --check src/worker.js
-      - run: node scripts/build-pages.mjs
       - name: Update existing Worker content only
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: node .github/scripts/deploy-worker.mjs mynote src/worker.js src/ui.js src/icon-data.js src/web.js
+        run: node .github/scripts/deploy-worker.mjs mynote src/worker.js
 

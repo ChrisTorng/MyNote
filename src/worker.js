@@ -1,7 +1,4 @@
 import { DurableObject } from 'cloudflare:workers';
-import { HTML } from './ui.js';
-import { PNG_BASE64 } from './icon-data.js';
-import { mainManifest, quickManifest, svgIcon } from './web.js';
 
 const DAY = 86400000;
 const SESSION_DAYS = 180;
@@ -34,12 +31,6 @@ function randomToken() {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-function pngResponse(name){
- const binary=atob(PNG_BASE64[name]);
- const data=Uint8Array.from(binary,c=>c.charCodeAt(0));
- return new Response(data,{headers:{'content-type':'image/png','cache-control':'public,max-age=86400','x-content-type-options':'nosniff'}});
-}
-const sw = "const CACHE='mynote-shell-v3';\nconst FILES=['/','/quick-add','/manifest.webmanifest','/quick.webmanifest','/icon.svg','/quick-icon.svg','/icon-192.png','/icon-512.png','/quick-192.png','/quick-512.png'];\nself.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));\nself.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('mynote-shell-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));\nself.addEventListener('fetch',e=>{\n if(e.request.method!=='GET')return;\n const url=new URL(e.request.url);\n if(url.origin!==self.location.origin||url.pathname.startsWith('/api/'))return;\n if(e.request.mode==='navigate'){\n  e.respondWith(fetch(e.request).then(r=>{if(r.ok)caches.open(CACHE).then(c=>c.put(e.request,r.clone()));return r}).catch(()=>caches.match(e.request).then(r=>r||caches.match(url.pathname)||caches.match('/'))));return;\n }\n if(FILES.includes(url.pathname)){\n  e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)));return;\n }\n});";
 async function forward(stub, path, method = 'GET', body, headers = {}) {
   const init = { method, headers };
   if (body !== undefined) {
@@ -59,39 +50,12 @@ export default {
         ? 'https://mynote.' + url.host.slice('mynote-api.'.length)
         : null;
       if (path.startsWith('/api/')) return await serveApi(request, env, url, pagesOrigin);
-      if (pagesOrigin) return fail('Not found', 404);
-      if (request.method === 'GET' && (path === '/' || path === '/index.html' || path === '/quick-add')) {
-        const nonce = randomToken();
-        let html=HTML.replace('__NONCE__', nonce);
-        if(path==='/quick-add')html=html
-          .replace('href="/manifest.webmanifest"','href="/quick.webmanifest"')
-          .replace('href="/icon.svg"','href="/quick-icon.svg"')
-          .replace('href="/icon-192.png"','href="/quick-192.png"')
-          .replace('<title>MyNote</title>','<title>MyNote - Quick Add</title>');
-        return new Response(html, {
-          headers: {
-            'content-type': 'text/html; charset=utf-8',
-            'cache-control': 'no-cache',
-            'x-content-type-options': 'nosniff',
-            'referrer-policy': 'no-referrer',
-            'x-frame-options': 'DENY',
-            'content-security-policy': "default-src 'none'; script-src 'nonce-" + nonce + "'; style-src 'unsafe-inline'; worker-src 'self'; connect-src 'self' wss:; img-src 'self' data:; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
-          }
+      // Keep legacy API clients working until installed Android apps have migrated.
+      // The browser interface is hosted exclusively on GitHub Pages.
+      if (!pagesOrigin && (path === '/' || path === '/index.html' || path === '/quick-add' || path === '/quick-add/')) {
+        return new Response('MyNote has moved to https://mynote.christorng.idv.tw/', {
+          status: 410, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }
         });
-      }
-      if (request.method === 'GET' && (path === '/manifest.webmanifest' || path==='/quick.webmanifest')) {
-        return new Response(path==='/quick.webmanifest'?quickManifest:mainManifest, { headers: { 'content-type': 'application/manifest+json', 'cache-control':'no-cache' } });
-      }
-      if (request.method === 'GET' && (path === '/icon.svg' || path === '/quick-icon.svg')) {
-        return new Response(svgIcon(path==='/quick-icon.svg'), { headers: { 'content-type': 'image/svg+xml', 'cache-control':'no-cache' } });
-      }
-      const iconKey={
-        '/icon-192.png':'main-192','/icon-512.png':'main-512',
-        '/quick-192.png':'quick-192','/quick-512.png':'quick-512'
-      }[path];
-      if(request.method==='GET'&&iconKey)return pngResponse(iconKey);
-      if (request.method === 'GET' && path === '/sw.js') {
-        return new Response(sw, { headers: { 'content-type': 'text/javascript', 'cache-control': 'no-cache' } });
       }
       return fail('Not found', 404);
     } catch {
