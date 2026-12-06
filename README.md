@@ -6,6 +6,10 @@ This repository contains a self-hosted personal notes app. GitHub Pages serves t
 
 Keep deployment credentials, access codes, the `SETUP_CODE_HASH` binding, and note contents outside Git.
 
+## Android screenshot
+
+<img src="docs/images/android-archive.webp" alt="MyNote for Android showing an archived example note, with search and restore controls." width="340">
+
 ## Features
 
 - Mobile: New note opens inline below Current / Archive. The sticky category strip offers a quick-add button on scroll.
