@@ -33,6 +33,13 @@ jobs:
             status=$(curl -sS --max-time 15 -H 'Origin: https://example.invalid' -o /tmp/mynote-origin.json -w '%{http_code}' "$base/api/me") || return 1
             test "$status" = 403 || return 1
             grep -Fq '"Invalid origin"' /tmp/mynote-origin.json || return 1
+            for legacy in mynote-api.christorng.idv.tw mynote.christorng.workers.dev; do
+              legacy_status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "https://$legacy/api/me") || true
+              case "$legacy_status" in
+                000|404|410|530) echo "Legacy endpoint unavailable: $legacy ($legacy_status)" ;;
+                *) echo "Unexpected legacy endpoint response: $legacy ($legacy_status)" >&2; return 1 ;;
+              esac
+            done
           }
           for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
             if verify; then
