@@ -99,8 +99,9 @@ test('compact UI date format and unknown legacy edit device',()=>{
   const createdAt=new Date(new Date().getFullYear(),1,1,6,5).getTime();
   const updatedAt=new Date(new Date().getFullYear(),1,1,12,13).getTime();
   const n={createdAt,updatedAt,originDeviceName:'A',updatedDeviceName:'N'};
-  assert.match(metaText(n,false),/^2\\/01 \\(\\w{3}\\) 6:05 A; 12:13 N$/);
-  assert.match(metaText(n,true),/^2\\/1 [0-6] 6:5 A; 12:13 N$/);
-  assert.match(metaText({...n,updatedDeviceName:null},false),/; 12:13 \\?$/);
+  const weekday=new Date(createdAt).getDay();
+  assert.equal(metaText(n,false),'2/01 ('+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][weekday]+') 6:05 A; 12:13 N');
+  assert.equal(metaText(n,true),'2/1 '+weekday+' 6:5 A; 12:13 N');
+  assert.ok(metaText({...n,updatedDeviceName:null},false).endsWith('; 12:13 ?'));
   assert.doesNotMatch(metaText({...n,updatedAt:createdAt+1000},false),/;/);
 });
