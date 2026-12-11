@@ -142,6 +142,7 @@ export const HTML = String.raw`<!doctype html>
 .note-footer{display:contents}
 .note-head>.note-main{grid-column:1;grid-row:1}
 .note-head>.note-footer>.note-meta{grid-column:1;grid-row:2;margin-top:3px}
+.note-head>.note-footer>.note-meta:empty{display:none}
 .note-head>.note-footer>.note-side{grid-column:2;grid-row:1/span 2}
 /* Mobile cards: title and excerpt use full width; everything else is in the bottom area. */
 @media(max-width:960px){
@@ -721,15 +722,10 @@ function deleteNote(id,automatic=false){
  }).catch(e=>{localSaveError=e;status('Local delete failed: '+e.message,true)});
  renderCategories();renderList();
 }
-async function discardDeletedLocal(id){
- const t=tx(['notes','outbox','archiveOutbox'],'readwrite');
- t.objectStore('notes').delete(id);t.objectStore('outbox').delete(id);
+async function discardDeletedArchive(id){
+ // A concurrent deletion is not permission to discard a newer pending edit.
+ const t=tx(['archiveOutbox'],'readwrite');
  t.objectStore('archiveOutbox').delete(id);await done(t);
- notes.delete(id);
- if(editing&&editId===id){
-  dismissEditor();history.replaceState(history.state,'',location.pathname+location.search+viewHash());
- }
- renderCategories();renderList();
 }
 async function flush(){
  if(syncing){resendNeeded=true;return;}
@@ -770,7 +766,7 @@ async function flush(){
   for(const item of archived){
    let result;
    try{result=await api('/archive','PATCH',{id:item.id,archived:item.archived});}
-   catch(e){if(e.status===404){await discardDeletedLocal(item.id);changed=true;continue;}throw e;}
+   catch(e){if(e.status===404){await discardDeletedArchive(item.id);changed=true;continue;}throw e;}
    const t=tx(['archiveOutbox','notes'],'readwrite'),os=t.objectStore('archiveOutbox');
    const latest=await req(os.get(item.id));
    if(latest&&latest.archived===item.archived){
