@@ -85,6 +85,7 @@ test('SQLite: explicit deletion preserves a concurrent edit and later offline ed
     const offline=body(b,'Title\nOffline','Title\nRemote',3,4);
     await submit(offline);await submit(offline);
     assert.equal(conflicts().length,2);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM note_edit_chain').get().n,0);
     assert.ok(conflicts().some(x=>x.includes('Remote')));assert.ok(conflicts().some(x=>x.includes('Offline')));
   }finally{db.close();}
 });

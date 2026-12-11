@@ -319,6 +319,8 @@ export class MyNoteStore extends DurableObject {
         }
         if(!deleted||existing){
           sql.exec('DELETE FROM notes WHERE id=?',id);
+          sql.exec('DELETE FROM note_edit_chain WHERE note_id=?',id);
+          sql.exec('DELETE FROM note_sync WHERE id=?',id);
           sql.exec('INSERT OR IGNORE INTO deleted_notes(id,deleted_at) VALUES(?,?)',id,now);changed=true;
         }
       }else if(deleted){
@@ -356,7 +358,7 @@ export class MyNoteStore extends DurableObject {
           sql.exec('INSERT OR REPLACE INTO note_sync(id,last_edit_at) VALUES(?,?)',id,Math.max(last,editAt));changed=true;
         }
       }
-      if(method==='PUT'&&(!previous||previous.chain_id!==chain||sequence>previous.sequence)){
+      if(method==='PUT'&&!deleted&&(!previous||previous.chain_id!==chain||sequence>previous.sequence)){
         sql.exec('INSERT OR REPLACE INTO note_edit_chain(note_id,device_id,chain_id,sequence,content,category_id) VALUES(?,?,?,?,?,?)',id,device.deviceId,chain,sequence,content,cat);
       }
       mark();
@@ -466,6 +468,8 @@ export class MyNoteStore extends DurableObject {
         if (!already || present) {
           this.ctx.storage.transactionSync(() => {
             sql.exec('DELETE FROM notes WHERE id=?',id);
+            sql.exec('DELETE FROM note_edit_chain WHERE note_id=?',id);
+            sql.exec('DELETE FROM note_sync WHERE id=?',id);
             sql.exec('INSERT OR IGNORE INTO deleted_notes(id,deleted_at) VALUES(?,?)',id,Date.now());
           });
           this.changed();
