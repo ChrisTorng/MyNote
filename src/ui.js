@@ -36,7 +36,7 @@ export const HTML = String.raw`<!doctype html>
 .editor-close{display:flex;align-items:center;justify-content:center;gap:4px}
 .toolbar{display:flex;align-items:center;gap:5px;justify-content:space-between;margin-bottom:6px}.tabs{display:flex;gap:3px}.tab{display:flex;align-items:center;gap:6px;background:transparent;border-color:transparent;font-size:13px;padding:5px 8px}.tab.active{border-color:var(--line)}.tab-count{font-size:11px;opacity:.8}.tool-right{display:flex;gap:5px}.search-toggle{height:30px;width:30px}
 .search-row{height:0;opacity:0;overflow:hidden;transition:height .2s ease,opacity .2s ease;margin-bottom:0}.search-row.open{height:40px;opacity:1;margin-bottom:7px}.search-input{width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--paper);outline-color:var(--primary);height:34px}
-.notes{display:flex;flex-direction:column;gap:5px}.note{background:var(--paper);border:1px solid var(--line);border-radius:9px;min-width:0;overflow:hidden}.note.expanded{border-color:var(--primary)}.note-head{padding:8px 9px;cursor:pointer;outline:0}.note-line{display:flex;align-items:center;gap:5px;min-width:0}.note-title{font-weight:650;min-width:0;flex:1;white-space:nowrap;overflow:hidden;mask-image:linear-gradient(to right,#000 93%,transparent);-webkit-mask-image:linear-gradient(to right,#000 93%,transparent)}.note-excerpt{margin-top:2px;color:var(--muted);font-size:12px;line-height:17px;height:17px;white-space:nowrap;overflow:hidden;mask-image:linear-gradient(to right,#000 92%,transparent);-webkit-mask-image:linear-gradient(to right,#000 92%,transparent)}.note-meta{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;color:var(--muted);font-size:10.5px;margin-top:4px;line-height:14px}.note-meta .origin{white-space:nowrap;max-width:45%;overflow:hidden;text-overflow:ellipsis;color:var(--primary)}.note-meta .read-only{font-size:10px}.note-tools{display:flex;gap:1px;flex-shrink:0}.note.expanded .note-excerpt{display:none}
+.notes{display:flex;flex-direction:column;gap:5px}.note{background:var(--paper);border:1px solid var(--line);border-radius:9px;min-width:0;overflow:hidden}.note.expanded{border-color:var(--primary)}.note-head{padding:8px 9px;cursor:pointer;outline:0}.note-line{display:flex;align-items:center;gap:5px;min-width:0}.note-title{font-weight:650;min-width:0;flex:1;white-space:nowrap;overflow:hidden;mask-image:linear-gradient(to right,#000 93%,transparent);-webkit-mask-image:linear-gradient(to right,#000 93%,transparent)}.note-excerpt{margin-top:2px;color:var(--muted);font-size:12px;line-height:17px;height:17px;white-space:nowrap;overflow:hidden;mask-image:linear-gradient(to right,#000 92%,transparent);-webkit-mask-image:linear-gradient(to right,#000 92%,transparent)}.note-meta{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;color:var(--muted);font-size:10.5px;margin-top:4px;line-height:14px}.note-meta .origin{white-space:nowrap;max-width:45%;overflow:hidden;text-overflow:ellipsis;color:var(--primary)}.note-tools{display:flex;gap:1px;flex-shrink:0}.note.expanded .note-excerpt{display:none}
 .inline-slot{padding:0 9px 9px}.empty{padding:35px 9px;text-align:center;border:1px dashed var(--line);border-radius:9px;color:var(--muted)}.editor{min-width:0;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:9px}.inline-slot .editor{border:0;border-top:1px solid var(--line);border-radius:0;padding:9px 0 0}
 .editor textarea{width:100%;min-height:180px;resize:vertical;line-height:1.5;padding:4px 1px;border:0;outline:none;background:transparent;color:var(--ink);font-size:14px}.editor pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.5;max-height:none;margin:4px 0 10px}.editor-top{display:flex;gap:6px;justify-content:space-between;align-items:center;color:var(--muted);font-size:11px;margin-bottom:5px}.editor-actions{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:7px;padding-top:7px;border-top:1px solid var(--line)}.editor-status{margin-right:auto;color:var(--muted);font-size:11px}
 .detail-empty{color:var(--muted);text-align:center;padding:45px 8px;font-size:12px}.new-editor-host{margin-bottom:6px}.desktop-editor-host{min-width:0}
@@ -125,10 +125,9 @@ export const HTML = String.raw`<!doctype html>
 .date-row{display:contents}
 .date-value{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .date-label{text-align:left;white-space:nowrap}
-.date-label-short{display:none}.date-value-mobile{display:none}.read-only-icon{display:none}
+.date-label-short{display:none}.date-value-mobile{display:none}
 .note-meta{margin-top:3px}
 .note a,.editor a{color:var(--primary);text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
-.read-only-full{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.5;max-height:none;margin:4px 0 10px}
 .editor-links{display:flex;flex-wrap:wrap;gap:4px 10px;border-top:1px solid var(--line);padding-top:6px;margin-top:4px;font-size:12px}
 .editor-links a{max-width:100%;overflow-wrap:anywhere}
 #editorMeta{white-space:pre-line}
@@ -143,6 +142,7 @@ export const HTML = String.raw`<!doctype html>
 .note-footer{display:contents}
 .note-head>.note-main{grid-column:1;grid-row:1}
 .note-head>.note-footer>.note-meta{grid-column:1;grid-row:2;margin-top:3px}
+.note-head>.note-footer>.note-meta:empty{display:none}
 .note-head>.note-footer>.note-side{grid-column:2;grid-row:1/span 2}
 /* Mobile cards: title and excerpt use full width; everything else is in the bottom area. */
 @media(max-width:960px){
@@ -162,9 +162,7 @@ export const HTML = String.raw`<!doctype html>
  .note-footer .note-dates .date-value-mobile{display:inline;font-variant-numeric:tabular-nums}
  .note-footer .note-dates.has-edited .date-label-full{display:none}
  .note-footer .note-dates.has-edited .date-label-short{display:inline}
- .note-footer .note-meta .read-only-label,.note-footer .note-meta .note-category{display:none}
- .note-footer .note-meta .read-only-icon{display:inline-flex;align-items:center;justify-content:center;width:14px;height:18px}
- .note-footer .note-meta .read-only-icon svg{width:13px;height:13px}
+ .note-footer .note-meta .note-category{display:none}
  .note-footer .note-tools{order:3;position:static;display:flex;gap:4px;flex:0 0 auto;margin-left:auto;align-self:center}
  .note-footer .note-tools .icon-btn{width:40px;height:26px;background:var(--bg)}
  .note-footer .note-tools .icon-btn:hover{border-color:var(--primary)}
@@ -182,8 +180,6 @@ export const HTML = String.raw`<!doctype html>
 .editor-top #copyNoteButton{width:36px;height:27px;color:var(--primary)}
 .inline-slot:empty,.new-editor-host:not(:has(.editor:not(.hidden))){display:none}
 .editor-top #copyNoteButton svg,.note-tools .copy-note svg{display:block}
-.editor textarea.read-only-full{display:block;width:100%;min-height:180px;max-height:60dvh;overflow-y:auto;resize:vertical;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;cursor:text}
-@media(max-width:960px){.editor textarea.read-only-full{min-height:160px;font-size:16px}}
 </style>
 </head>
 <body>
@@ -222,9 +218,9 @@ export const HTML = String.raw`<!doctype html>
 <aside id="detail" class="detail"><div class="detail-bar"><button id="desktopNew" class="btn primary" title="New note (Alt+N)">+ New note</button></div><div id="desktopEditorHost" class="desktop-editor-host"></div><div id="detailEmpty" class="detail-empty"></div></aside>
 </main>
 <div id="expandedEditor" class="editor hidden">
-<div class="editor-top"><span id="editorMeta"></span><div class="editor-tools"><span id="editorType"></span><button id="copyNoteButton" class="icon-btn flat hidden" type="button" title="Copy entire note" aria-label="Copy entire note"></button></div></div>
+<div class="editor-top"><span id="editorMeta"></span><div class="editor-tools"><button id="copyNoteButton" class="icon-btn flat hidden" type="button" title="Copy entire note" aria-label="Copy entire note"></button></div></div>
 <textarea id="noteText" placeholder="Type here…"></textarea>
-<textarea id="readOnlyFull" class="read-only-full hidden" readonly spellcheck="false" aria-label="Read-only note text"></textarea><div id="editorLinks" class="editor-links hidden"></div>
+<div id="editorLinks" class="editor-links hidden"></div>
 <div class="editor-actions"><span id="editorStatus" class="editor-status"></span><button id="deleteNoteButton" class="icon-btn flat danger hidden" type="button" title="Delete note" aria-label="Delete note"></button><button id="archiveButton" class="icon-btn flat hidden" type="button" title="Archive note" aria-label="Archive note"></button><button id="doneButton" class="btn primary editor-close" title="Close (Esc / Ctrl+Enter)">Close</button></div>
 </div>
 </div>
@@ -258,7 +254,7 @@ const apiOrigin=document.querySelector('meta[name="mynote-api-origin"]')?.conten
 const appRoot=new URL(document.querySelector('meta[name="mynote-app-root"]')?.content||'/',location.href);
 const isQuickApp=/\/quick-add(?:\/|\/index\.html)?$/.test(location.pathname);
 const WEEK=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-function status(message,error=false){$('saveStatus').textContent=message;$('saveStatus').title=message;$('saveStatus').classList.toggle('error',error);$('editorStatus').textContent=editing&&editId&&notes.get(editId)?.originDeviceId===device?.deviceId?message:'';}
+function status(message,error=false){$('saveStatus').textContent=message;$('saveStatus').title=message;$('saveStatus').classList.toggle('error',error);$('editorStatus').textContent=editing&&editId?message:'';}
 
 function viewHash(cat=selected,archive=archivedView){return '#/'+(archive?'archive':'current')+'/'+encodeURIComponent(cat)}
 function noteHash(id){return '#/note/'+encodeURIComponent(id)}
@@ -337,8 +333,8 @@ function pickCategory(id){
  }
  if(editing&&editorWasNew&&editId){
   const n=notes.get(editId);
-  if(n&&n.originDeviceId===device.deviceId){
-   const changed={...n,categoryId:id,updatedAt:editorWasNew?n.createdAt:(editSessionTime||(editSessionTime=Date.now())),revision:n.revision+1};
+  if(n){
+   const changed=markEdit(n,{categoryId:id,updatedAt:editorWasNew?n.createdAt:(editSessionTime||(editSessionTime=Date.now()))});
    notes.set(editId,changed);persistNote(changed);
   }
   selected=id;renderCategories();renderList();return;
@@ -475,13 +471,6 @@ function updateNoteArticle(article,n){
  setDateRow(article.querySelector('.date-created'),n.createdAt,'Created');
  setDateRow(article.querySelector('.date-edited'),hasEdited?n.updatedAt:null,'Edited',!sameDay(n.createdAt,n.updatedAt));
  const metadata=article.querySelector('.note-meta');metadata.replaceChildren();
- if(n.originDeviceId!==device.deviceId){
-  const ro=document.createElement('span');ro.className='read-only';ro.title='Read only';ro.setAttribute('aria-label','Read only');
-  const roLabel=document.createElement('span');roLabel.className='read-only-label';roLabel.textContent='Read only';
-  const roIcon=document.createElement('span');roIcon.className='read-only-icon';roIcon.setAttribute('aria-hidden','true');
-  roIcon.innerHTML=icon('lock');
-  ro.append(roLabel,roIcon);metadata.append(ro);
- }
  if($('searchInput').value.trim()){
   const cat=categories.find(x=>x.id===n.categoryId);
   if(cat){const name=document.createElement('span');name.className='note-category';name.textContent=cat.name;metadata.append(name);}
@@ -500,7 +489,7 @@ async function copyNoteText(id){
   temp.style.cssText='position:fixed;left:-10000px;top:0;opacity:0';
   document.body.append(temp);temp.focus();temp.select();
   let ok=false;try{ok=document.execCommand('copy')}catch{}
-  temp.remove();status(ok?'Note copied':'Copy unavailable; select text in the read-only box',!ok);
+  temp.remove();status(ok?'Note copied':'Copy unavailable; select text in the editor',!ok);
  }
 }
 function makeNoteArticle(n){
@@ -601,7 +590,7 @@ function positionEditor(){
 }
 function dismissEditor(autoDeleteBlank=true){
  const previous=editId?notes.get(editId):null;
- const discard=autoDeleteBlank&&previous&&previous.originDeviceId===device.deviceId&&!previous.content.trim();
+ const discard=autoDeleteBlank&&previous&&!previous.content.trim();
  editing=false;editId=null;editingDraft=false;editorWasNew=false;editSessionTime=0;
  $('expandedEditor').classList.add('hidden');
  if(!isDesktop()&&$('expandedEditor').parentElement?.classList.contains('inline-slot')){
@@ -612,7 +601,7 @@ function dismissEditor(autoDeleteBlank=true){
 function closeEditor(){
  if(!editing)return;
  const n=editId?notes.get(editId):null;
- const discard=!!n&&n.originDeviceId===device.deviceId&&!n.content.trim();
+ const discard=!!n&&!n.content.trim();
  dismissEditor(false);
  navigate(viewHash(),{replace:true,preserveScroll:true});
  if(discard)deleteNote(n.id,true);
@@ -625,22 +614,17 @@ function openEditor(id=null,focus=true){
  }
  editing=true;editId=id;editingDraft=!id;editorWasNew=!id;editSessionTime=0;
  const n=id?notes.get(id):null;
- const readOnly=!!n&&n.originDeviceId!==device.deviceId;
  $('noteText').value=n?.content||'';
- $('noteText').classList.toggle('hidden',readOnly);
- $('readOnlyFull').classList.toggle('hidden',!readOnly);
- $('readOnlyFull').value=n?.content||'';
  updateEditorLinks(n?.content||'');
  $('editorMeta').textContent=n?metaText(n):'New note';
- $('editorType').textContent=readOnly?'Read only':'';
  $('copyNoteButton').classList.toggle('hidden',!n);
  $('archiveButton').classList.toggle('hidden',!n);
  $('deleteNoteButton').classList.toggle('hidden',!n);
  setArchiveIcon($('archiveButton'),!!n?.archivedAt);
  $('doneButton').innerHTML=(n?icon('collapse'):'')+'Close';
- $('editorStatus').textContent=readOnly?'':'Autosave';
+ $('editorStatus').textContent='Autosave';
  renderList(true);
- if(!readOnly&&focus){
+ if(focus){
   if(!isDesktop()&&!id)$('newEditorHost').scrollIntoView({block:'nearest'});
   $('noteText').focus({preventScroll:true});
  }
@@ -648,6 +632,30 @@ function openEditor(id=null,focus=true){
 function updateVisibleNote(n){
  const el=[...document.querySelectorAll('.note')].find(x=>x.dataset.id===n.id);
  if(el)updateNoteArticle(el,n);
+}
+// Retain the common ancestor of each unsynced autosave chain.
+function wireEdit(n){
+ if(n.operationId)return n;
+ return {...n,baseContent:null,baseCategoryId:null,chainId:'legacy-'+n.id+'-'+n.revision,operationId:'legacy-'+n.id+'-'+n.revision,editAt:n.updatedAt};
+}
+function markEdit(n,patch){
+ const pending=n.operationId;
+ return {...n,...patch,baseContent:pending?n.baseContent:(n.revision===0?null:n.content),
+   baseCategoryId:pending?n.baseCategoryId:(n.revision===0?null:n.categoryId),
+   chainId:pending?n.chainId:crypto.randomUUID(),operationId:crypto.randomUUID(),
+   editAt:Date.now(),revision:n.revision+1};
+}
+const localDeletes=new Set();
+function refreshOpenEditor(n){
+ if(!editing||editId!==n.id)return;
+ const field=$('noteText');
+ if(field.value!==n.content){
+  const start=field.selectionStart,end=field.selectionEnd;
+  field.value=n.content;
+  field.setSelectionRange(Math.min(start,field.value.length),Math.min(end,field.value.length));
+ }
+ updateEditorLinks(n.content);$('editorMeta').textContent=metaText(n);
+ setArchiveIcon($('archiveButton'),!!n.archivedAt);
 }
 function persistNote(note,archive=false){
  const snapshot={...note};
@@ -666,7 +674,6 @@ function onText(){
  const content=$('noteText').value;
  updateEditorLinks(content);
  let n=editId?notes.get(editId):null;
- if(n&&n.originDeviceId!==device.deviceId)return;
  const isNew=!n;
  if(isNew){
   if(!content.trim())return;
@@ -678,7 +685,7 @@ function onText(){
  // Every keystroke still syncs. The user-facing timestamp changes once per edit session.
  // A newly created note retains its original Created timestamp until closed.
  const updatedAt=editorWasNew?n.createdAt:(editSessionTime||(editSessionTime=Date.now()));
- n={...n,content,updatedAt,revision:n.revision+1};
+ n=markEdit(n,{content,updatedAt});
  notes.set(n.id,n);
  persistNote(n);
  $('archiveButton').classList.remove('hidden');
@@ -701,12 +708,13 @@ function deleteNote(id,automatic=false){
   dismissEditor(false);
   history.replaceState(history.state,'',location.pathname+location.search+viewHash());
  }
- notes.delete(id);
+ notes.delete(id);localDeletes.add(id);
+ const deletion=markEdit(n,{});
  status('Deleting locally…');
  persistChain=persistChain.catch(()=>{}).then(async()=>{
   const t=tx(['notes','outbox','archiveOutbox','deleteOutbox'],'readwrite');
   t.objectStore('notes').delete(id);t.objectStore('outbox').delete(id);
-  t.objectStore('archiveOutbox').delete(id);t.objectStore('deleteOutbox').put({id});
+  t.objectStore('archiveOutbox').delete(id);t.objectStore('deleteOutbox').put({id,operationId:deletion.operationId,chainId:deletion.chainId,revision:deletion.revision,baseContent:deletion.baseContent,baseCategoryId:deletion.baseCategoryId,editAt:deletion.editAt});
   await done(t);
   localSaveError=null;
   status(navigator.onLine?'Saved locally · Sync pending':'Saved locally · Offline');
@@ -714,18 +722,14 @@ function deleteNote(id,automatic=false){
  }).catch(e=>{localSaveError=e;status('Local delete failed: '+e.message,true)});
  renderCategories();renderList();
 }
-async function discardDeletedLocal(id){
- const t=tx(['notes','outbox','archiveOutbox'],'readwrite');
- t.objectStore('notes').delete(id);t.objectStore('outbox').delete(id);
+async function discardDeletedArchive(id){
+ // A concurrent deletion is not permission to discard a newer pending edit.
+ const t=tx(['archiveOutbox'],'readwrite');
  t.objectStore('archiveOutbox').delete(id);await done(t);
- notes.delete(id);
- if(editing&&editId===id){
-  dismissEditor();history.replaceState(history.state,'',location.pathname+location.search+viewHash());
- }
- renderCategories();renderList();
 }
 async function flush(){
  if(syncing){resendNeeded=true;return;}
+  if(pulling){scheduleSync();return;}
  if(!device||!navigator.onLine)return;
  syncing=true;
  try{
@@ -736,18 +740,33 @@ async function flush(){
   for(const item of out.sort((a,b)=>a.note.updatedAt-b.note.updatedAt)){
    // An empty editor is transient. Closing it queues deletion, not a blank PUT.
    if(!item.note.content.trim())continue;
-   try{await api('/note','PUT',item.note);}
-   catch(e){if(e.status===410){await discardDeletedLocal(item.id);changed=true;continue;}throw e;}
-   const t=tx(['outbox'],'readwrite'),os=t.objectStore('outbox');
-   const latest=await req(os.get(item.id));
-   if(latest&&latest.revision===item.revision)os.delete(item.id);
-   await done(t);changed=true;
+    const submitted=wireEdit(item.note);
+    const result=await api('/note-v2','PUT',submitted);
+    if(!Object.hasOwn(result,'note'))throw Error('Invalid sync response');
+    const ack=persistChain.catch(()=>{}).then(async()=>{
+     const t=tx(['notes','outbox','archiveOutbox'],'readwrite'),os=t.objectStore('outbox');
+     const latest=await req(os.get(item.id)),archive=await req(t.objectStore('archiveOutbox').get(item.id));
+     const current=notes.get(item.id);
+     if(latest&&wireEdit(latest.note).operationId===submitted.operationId&&current&&wireEdit(current).operationId===submitted.operationId&&!localDeletes.has(item.id)){
+      os.delete(item.id);
+      if(result.note){
+       const accepted={...result.note};
+       if(archive||current.archivedAt!==submitted.archivedAt)accepted.archivedAt=current.archivedAt;
+       t.objectStore('notes').put(accepted);notes.set(item.id,accepted);refreshOpenEditor(accepted);
+      }else{
+       t.objectStore('notes').delete(item.id);t.objectStore('archiveOutbox').delete(item.id);notes.delete(item.id);
+       if(editing&&editId===item.id){dismissEditor(false);history.replaceState(history.state,'',location.pathname+location.search+viewHash());}
+      }
+     }
+     await done(t);
+    });
+    persistChain=ack;await ack;changed=true;
   }
   const archived=await getAll('archiveOutbox');
   for(const item of archived){
    let result;
    try{result=await api('/archive','PATCH',{id:item.id,archived:item.archived});}
-   catch(e){if(e.status===404){await discardDeletedLocal(item.id);changed=true;continue;}throw e;}
+   catch(e){if(e.status===404){await discardDeletedArchive(item.id);changed=true;continue;}throw e;}
    const t=tx(['archiveOutbox','notes'],'readwrite'),os=t.objectStore('archiveOutbox');
    const latest=await req(os.get(item.id));
    if(latest&&latest.archived===item.archived){
@@ -763,17 +782,18 @@ async function flush(){
   }
   const deletions=await getAll('deleteOutbox');
   for(const item of deletions){
-   await api('/note','DELETE',{id:item.id});
-   const t=tx(['deleteOutbox'],'readwrite');t.objectStore('deleteOutbox').delete(item.id);await done(t);changed=true;
+   await api('/note-v2','DELETE',{...item,operationId:item.operationId||'legacy-delete-'+item.id,revision:item.revision||1});
+   const t=tx(['deleteOutbox'],'readwrite');t.objectStore('deleteOutbox').delete(item.id);await done(t);localDeletes.delete(item.id);changed=true;
   }
-  if(changed)await pull(true);
+  if(changed)await pull(true,true);
   const still=(await getAll('outbox')).length+(await getAll('archiveOutbox')).length+(await getAll('deleteOutbox')).length;
   status(still?'Saved locally · Sync pending':'Synced');
  }catch(e){const m=e.status?'Sync '+e.status+': '+e.message:'Sync error: '+e.message;status(m,true);}
- finally{syncing=false;if(resendNeeded){resendNeeded=false;clearTimeout(syncTimer);syncTimer=setTimeout(flush,350);}}
+ finally{syncing=false;if(resendNeeded){resendNeeded=false;clearTimeout(syncTimer);syncTimer=setTimeout(flush,350);}if(repullNeeded){repullNeeded=false;setTimeout(()=>pull(true),0);}}
 }
-async function pull(force=false){
- if(pulling){repullNeeded=true;return;}
+async function pull(force=false,fromFlush=false){
+  if(syncing&&!fromFlush){repullNeeded=true;return;}
+  if(pulling){repullNeeded=true;return;}
  if(!device||!navigator.onLine)return;
  pulling=true;
  try{
@@ -789,19 +809,18 @@ async function pull(force=false){
   await saveSetting('categories',categories);
   const t=tx(['notes','outbox','archiveOutbox'],'readwrite');
   for(const id of [...notes.keys()]){
-   if(deletePending.has(id))continue;
-   if(deleted.has(id)||!remoteIds.has(id)&&!contentPending.has(id)){
+   if(deletePending.has(id)||localDeletes.has(id))continue;
+    if(!contentPending.has(id)&&!notes.get(id)?.operationId&&(deleted.has(id)||!remoteIds.has(id))){
     notes.delete(id);t.objectStore('notes').delete(id);
     if(deleted.has(id)){t.objectStore('outbox').delete(id);t.objectStore('archiveOutbox').delete(id);}
    }
   }
   for(const remote of data.notes||[]){
-   if(deletePending.has(remote.id)||deleted.has(remote.id))continue;
+   if(deletePending.has(remote.id)||localDeletes.has(remote.id)||deleted.has(remote.id))continue;
    const local=notes.get(remote.id);
    let n=remote;
-   if(local&&contentPending.has(remote.id))n={...remote,...local,archivedAt:remote.archivedAt};
+   if(local&&(contentPending.has(remote.id)||local.operationId))n={...remote,...local,archivedAt:remote.archivedAt};
    if(local&&archivePending.has(remote.id))n={...n,archivedAt:local.archivedAt};
-   if(local&&local.originDeviceId===device.deviceId&&local.revision>remote.revision)n={...remote,...local,archivedAt:archivePending.has(remote.id)?local.archivedAt:remote.archivedAt};
    notes.set(n.id,n);t.objectStore('notes').put(n);
   }
   await done(t);remoteVersion=data.version;
@@ -811,23 +830,18 @@ async function pull(force=false){
    dismissEditor();history.replaceState(history.state,'',location.pathname+location.search+viewHash());
   }
   renderCategories();
-  if(editing&&editId&&!contentPending.has(editId)){
-   const n=notes.get(editId);
-   if(n){
-    if(n.originDeviceId!==device.deviceId){
-     $('readOnlyFull').value=n.content;updateEditorLinks(n.content);$('editorMeta').textContent=metaText(n);
-    }
-    setArchiveIcon($('archiveButton'),!!n.archivedAt);
+   if(editing&&editId&&!contentPending.has(editId)){
+    const n=notes.get(editId);
+    if(n&&!n.operationId)refreshOpenEditor(n);
    }
-  }
   renderList();
   const route=parseRoute();
   if(route.kind==='note'&&(!editing||editId!==route.id)&&notes.has(route.id))applyRoute(false);
  }catch(e){status(e.status?'Refresh '+e.status+': '+e.message:'Offline',!!e.status)}
  finally{
   pulling=false;
-  if(repullNeeded){repullNeeded=false;setTimeout(()=>pull(true),0);}
- }
+  if(repullNeeded&&!syncing){repullNeeded=false;setTimeout(()=>pull(true),0);}
+  }
 }
 async function archiveNote(id){
  const n=notes.get(id);if(!n)return;
@@ -901,6 +915,8 @@ async function boot(){
  $('loginPage').classList.add('hidden');$('app').classList.remove('hidden');$('deviceButton').textContent=device.name;
  const savedCategories=await setting('categories');if(savedCategories?.length)categories=savedCategories;
  notes=new Map((await getAll('notes')).map(n=>[n.id,n]));
+ for(const item of await getAll('outbox')){const local=notes.get(item.id);if(local)notes.set(item.id,{...local,...wireEdit(item.note),archivedAt:local.archivedAt});}
+ localDeletes.clear();for(const item of await getAll('deleteOutbox'))localDeletes.add(item.id);
  ready=true;
  // A previously interrupted empty edit must not become an untitled note.
  for(const n of [...notes.values()])if(!n.content.trim())deleteNote(n.id,true);

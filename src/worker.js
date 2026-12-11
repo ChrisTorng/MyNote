@@ -31,6 +31,87 @@ function randomToken() {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+function lineChanges(base, next) {
+  let p=0,e=0;
+  while(p<base.length&&p<next.length&&base[p]===next[p])p++;
+  while(e<base.length-p&&e<next.length-p&&base[base.length-1-e]===next[next.length-1-e])e++;
+  const a=base.slice(p,base.length-e),b=next.slice(p,next.length-e);
+  if(!a.length&&!b.length)return [];
+  if(!a.length||!b.length|| (a.length+1)*(b.length+1)>1000000)
+    return [{start:p,end:p+a.length,lines:b}];
+  const width=b.length+1,dp=new Uint32Array((a.length+1)*width);
+  for(let i=a.length-1;i>=0;i--)for(let j=b.length-1;j>=0;j--)
+    dp[i*width+j]=a[i]===b[j]?1+dp[(i+1)*width+j+1]:Math.max(dp[(i+1)*width+j],dp[i*width+j+1]);
+  let i=0,j=0,h=null;const out=[];
+  function change(){if(!h)h={start:p+i,end:p+i,lines:[]};}
+  function finish(){if(h){out.push(h);h=null;}}
+  while(i<a.length||j<b.length){
+    if(i<a.length&&j<b.length&&a[i]===b[j]){finish();i++;j++;}
+    else if(j<b.length&&(i===a.length||dp[i*width+j+1]>dp[(i+1)*width+j])){change();h.lines.push(b[j++]);}
+    else{change();i++;h.end=p+i;}
+  }
+  finish();return out;
+}
+
+function overlap(a,b){
+  if(a.start===a.end&&b.start===b.end)return a.start===b.start;
+  if(a.start===a.end)return b.start<a.start&&a.start<b.end;
+  if(b.start===b.end)return a.start<b.start&&b.start<a.end;
+  return Math.max(a.start,b.start)<Math.min(a.end,b.end);
+}
+
+function applyLines(base, start, end, changes){
+  let cursor=start;const out=[];
+  for(const h of changes){for(const line of base.slice(cursor,h.start))out.push(line);for(const line of h.lines)out.push(line);cursor=h.end;}
+  for(const line of base.slice(cursor,end))out.push(line);return out;
+}
+
+function conflictLines(winner,loser,line){
+  const out=[];
+  for(const h of lineChanges(winner,loser)){
+    if(h.lines.length)for(const line of h.lines)out.push(line);
+    if(h.end>h.start&&!h.lines.length)out.push("[Other edit removed "+(h.end-h.start)+" line(s) near line "+(line+h.start+1)+"]");
+  }
+  return out;
+}
+
+function mergeNoteText(base,remote,local,preferLocal){
+  if(remote===local)return {content:remote,conflicts:[]};
+  if(base===null){
+    const winner=preferLocal?local:remote,loser=preferLocal?remote:local;
+    return {content:winner,conflicts:conflictLines(winner.split('\n'),loser.split('\n'),0)};
+  }
+  if(remote===base)return {content:local,conflicts:[]};
+  if(local===base)return {content:remote,conflicts:[]};
+  const lines=base.split('\n');
+  const changes=[...lineChanges(lines,remote.split('\n')).map(h=>({...h,side:0})),
+                 ...lineChanges(lines,local.split('\n')).map(h=>({...h,side:1}))]
+    .sort((a,b)=>a.start-b.start||a.end-b.end||a.side-b.side);
+  const groups=[];
+  for(const h of changes){
+    const last=groups[groups.length-1];
+    if(last&&last.some(x=>overlap(x,h)))last.push(h);else groups.push([h]);
+  }
+  const out=[],conflicts=[];let cursor=0;
+  for(const group of groups){
+    const start=Math.min(...group.map(h=>h.start)),end=Math.max(...group.map(h=>h.end));
+    for(const line of lines.slice(cursor,start))out.push(line);
+    const r=group.filter(h=>h.side===0),l=group.filter(h=>h.side===1);
+    if(!r.length||!l.length){for(const line of applyLines(lines,start,end,group))out.push(line);}
+    else{
+      const a=applyLines(lines,start,end,r),b=applyLines(lines,start,end,l);
+      if(JSON.stringify(a)===JSON.stringify(b)){for(const line of a)out.push(line);}
+      else{
+        const winner=preferLocal?b:a,loser=preferLocal?a:b;
+        for(const line of winner)out.push(line);for(const line of conflictLines(winner,loser,start))conflicts.push(line);
+      }
+    }
+    cursor=end;
+  }
+  for(const line of lines.slice(cursor))out.push(line);
+  return {content:out.join('\n'),conflicts};
+}
+
 async function forward(stub, path, method = 'GET', body, headers = {}) {
   const init = { method, headers };
   if (body !== undefined) {
@@ -143,6 +224,8 @@ async function handleApi(request, env, path, searchParams, trustedOrigin) {
   let internal, method = request.method, body;
   if (path === '/api/state' && method === 'GET') {
     internal = '/internal/state?version=' + encodeURIComponent(searchParams.get('version') || '0');
+  } else if (path === '/api/note-v2' && ['PUT','DELETE'].includes(method)) {
+    internal = '/internal/note-v2'; body = { ...await request.json(), device };
   } else if (path === '/api/note' && method === 'PUT') {
     internal = '/internal/note'; body = { ...await request.json(), device };
   } else if (path === '/api/note' && method === 'DELETE') {
@@ -172,6 +255,9 @@ export class MyNoteStore extends DurableObject {
     sql.exec("CREATE TABLE IF NOT EXISTS notes (id TEXT PRIMARY KEY, category_id TEXT NOT NULL, content TEXT NOT NULL, origin_device_id TEXT NOT NULL, origin_device_name TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, archived_at INTEGER, revision INTEGER NOT NULL)");
     sql.exec("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL)");
     sql.exec("CREATE TABLE IF NOT EXISTS deleted_notes (id TEXT PRIMARY KEY, deleted_at INTEGER NOT NULL)");
+    sql.exec("CREATE TABLE IF NOT EXISTS note_sync (id TEXT PRIMARY KEY, last_edit_at INTEGER NOT NULL)");
+    sql.exec("CREATE TABLE IF NOT EXISTS note_operations (id TEXT NOT NULL, note_id TEXT NOT NULL, device_id TEXT NOT NULL, PRIMARY KEY(device_id,id))");
+    sql.exec("CREATE TABLE IF NOT EXISTS note_edit_chain (note_id TEXT NOT NULL, device_id TEXT NOT NULL, chain_id TEXT NOT NULL, sequence INTEGER NOT NULL, content TEXT NOT NULL, category_id TEXT NOT NULL, PRIMARY KEY(note_id,device_id))");
     sql.exec("INSERT OR IGNORE INTO meta(key,value) VALUES ('version',1)");
     sql.exec("INSERT OR IGNORE INTO categories(id,name,created_at,updated_at,sort_order) VALUES ('inbox','Inbox',0,0,0)");
     sql.exec("UPDATE categories SET name='Inbox' WHERE id='inbox' AND name='隨手記'");
@@ -181,9 +267,107 @@ export class MyNoteStore extends DurableObject {
   }
   changed() {
     this.ctx.storage.sql.exec("UPDATE meta SET value=value+1 WHERE key='version'");
+    this.notifyChange();
+  }
+  notifyChange() {
     for (const ws of this.ctx.getWebSockets()) {
       try { ws.send(JSON.stringify({ type: 'changed', version: this.version() })); } catch { }
     }
+  }
+  note(id) {
+    return this.ctx.storage.sql.exec('SELECT id,category_id AS categoryId,content,origin_device_id AS originDeviceId,origin_device_name AS originDeviceName,created_at AS createdAt,updated_at AS updatedAt,archived_at AS archivedAt,revision FROM notes WHERE id=?',id).toArray()[0] || null;
+  }
+  mergeConflict(content, parts, categoryId, device, now) {
+    if(!parts.length)return;
+    const title=String(content).split('\n')[0].trim().slice(0,160)||'Untitled';
+    const text='[Merge Conflict] '+title+'\n'+parts.join('\n');
+    this.ctx.storage.sql.exec('INSERT INTO notes(id,category_id,content,origin_device_id,origin_device_name,created_at,updated_at,archived_at,revision) VALUES(?,?,?,?,?,?,?,?,?)',
+      crypto.randomUUID(),categoryId,text,device.deviceId,device.name,now,now,null,1);
+  }
+  updateNoteV2(body,method) {
+    const sql=this.ctx.storage.sql,device=body.device,id=String(body.id||''),operation=String(body.operationId||'');
+    let base=typeof body.baseContent==='string'?body.baseContent:null;
+    let baseCategory=typeof body.baseCategoryId==='string'?body.baseCategoryId:null;
+    const chain=String(body.chainId||operation),sequence=Number(body.revision)||1;
+    const content=typeof body.content==='string'?body.content:'';
+    if(!/^[\w-]{8,80}$/.test(id)||!/^[\w-]{8,80}$/.test(operation)||!/^[\w-]{8,80}$/.test(chain)||!Number.isSafeInteger(sequence)||sequence<1||!device||base!==null&&base.length>1000000||
+      method==='PUT'&&(!content.trim()||content.length>1000000))return fail('Invalid note');
+    const now=Date.now();
+    const requested=Number(body.editAt)||Number(body.updatedAt)||now;
+    const editAt=Math.min(now+300000,Math.max(0,requested));
+    let changed=false,conflict=false;
+    const result=this.ctx.storage.transactionSync(()=>{
+      const receipt=sql.exec('SELECT note_id,device_id FROM note_operations WHERE id=? AND device_id=?',operation,device.deviceId).toArray()[0];
+      if(receipt){
+        if(receipt.note_id!==id||receipt.device_id!==device.deviceId)return {invalid:true};
+        return {note:this.note(id)};
+      }
+      const previous=sql.exec('SELECT chain_id,sequence,content,category_id FROM note_edit_chain WHERE note_id=? AND device_id=?',id,device.deviceId).toArray()[0];
+      // Autosaves made while another upload was in flight are based on the submitted
+      // text, not the already merged server response. Rebase that same edit chain.
+      if(previous&&previous.chain_id===chain&&sequence>previous.sequence){
+        base=previous.content;baseCategory=previous.category_id;
+      }
+      const existing=this.note(id);
+      const deleted=sql.exec('SELECT id FROM deleted_notes WHERE id=?',id).toArray().length>0;
+      const category=(value)=>sql.exec('SELECT id FROM categories WHERE id=?',String(value||'inbox')).toArray().length?String(value||'inbox'):'inbox';
+      const cat=category(body.categoryId);
+      const mark=()=>sql.exec('INSERT INTO note_operations(id,note_id,device_id) VALUES(?,?,?)',operation,id,device.deviceId);
+      if(method==='DELETE'){
+        if(existing&&(base===null||existing.content!==base||baseCategory!==null&&existing.categoryId!==baseCategory)){
+          this.mergeConflict(existing.content,[existing.content],existing.categoryId,device,now);conflict=true;
+        }
+        if(!deleted||existing){
+          sql.exec('DELETE FROM notes WHERE id=?',id);
+          sql.exec('DELETE FROM note_edit_chain WHERE note_id=?',id);
+          sql.exec('DELETE FROM note_sync WHERE id=?',id);
+          sql.exec('INSERT OR IGNORE INTO deleted_notes(id,deleted_at) VALUES(?,?)',id,now);changed=true;
+        }
+      }else if(deleted){
+        if(base===null||content!==base||baseCategory!==null&&cat!==baseCategory){
+          this.mergeConflict(content,[content],cat,device,now);changed=true;conflict=true;
+        }
+      }else if(!existing){
+        const createdAt=Number(body.createdAt)||now,updatedAt=Number(body.updatedAt)||now;
+        sql.exec('INSERT INTO notes(id,category_id,content,origin_device_id,origin_device_name,created_at,updated_at,archived_at,revision) VALUES(?,?,?,?,?,?,?,?,?)',
+          id,cat,content,device.deviceId,device.name,createdAt,updatedAt,body.archivedAt==null?null:Number(body.archivedAt)||now,1);
+        sql.exec('INSERT OR REPLACE INTO note_sync(id,last_edit_at) VALUES(?,?)',id,editAt);changed=true;
+      }else{
+        const last=sql.exec('SELECT last_edit_at FROM note_sync WHERE id=?',id).toArray()[0]?.last_edit_at??existing.updatedAt;
+        const preferLocal=editAt>=last;
+        const merged=mergeNoteText(base,existing.content,content,preferLocal);
+        let categoryId=existing.categoryId;
+        if(cat===existing.categoryId||cat===baseCategory)categoryId=existing.categoryId;
+        else if(existing.categoryId===baseCategory)categoryId=cat;
+        else{
+          categoryId=preferLocal?cat:existing.categoryId;
+          const alternate=preferLocal?existing.categoryId:cat;
+          const name=sql.exec('SELECT name FROM categories WHERE id=?',alternate).toArray()[0]?.name||alternate;
+          merged.conflicts.push('[Other edit chose category: '+name+']');
+        }
+        // Never turn an overlapping deletion into a blank primary note.
+        if(!merged.content.trim()){
+          merged.content=preferLocal?content:existing.content;
+          merged.conflicts.push(...conflictLines(merged.content.split('\n'),(preferLocal?existing.content:content).split('\n'),0));
+        }
+        if(merged.conflicts.length){
+          this.mergeConflict(merged.content,merged.conflicts,categoryId,device,now);conflict=true;changed=true;
+        }
+        if(merged.content!==existing.content||categoryId!==existing.categoryId){
+          sql.exec('UPDATE notes SET category_id=?,content=?,updated_at=MAX(updated_at,?),revision=revision+1 WHERE id=?',categoryId,merged.content,Number(body.updatedAt)||now,id);
+          sql.exec('INSERT OR REPLACE INTO note_sync(id,last_edit_at) VALUES(?,?)',id,Math.max(last,editAt));changed=true;
+        }
+      }
+      if(method==='PUT'&&!deleted&&(!previous||previous.chain_id!==chain||sequence>previous.sequence)){
+        sql.exec('INSERT OR REPLACE INTO note_edit_chain(note_id,device_id,chain_id,sequence,content,category_id) VALUES(?,?,?,?,?,?)',id,device.deviceId,chain,sequence,content,cat);
+      }
+      mark();
+      if(changed)sql.exec("UPDATE meta SET value=value+1 WHERE key='version'");
+      return {note:this.note(id)};
+    });
+    if(result.invalid)return fail('Operation ID already used',409);
+    if(changed)this.notifyChange();
+    return json({ok:true,note:result.note,deleted:!result.note,conflict,version:this.version()});
   }
   webSocketMessage() {}
   webSocketClose(ws) { try { ws.close(1000, 'closed'); } catch {} }
@@ -274,14 +458,18 @@ export class MyNoteStore extends DurableObject {
         this.changed();
         return json({ ok:true, archivedAt, version:this.version() });
       }
+      if (path === '/internal/note-v2' && ['PUT','DELETE'].includes(method)) return this.updateNoteV2(body,method);
       if (path === '/internal/note' && method === 'DELETE') {
         const id = String(body.id || '');
         if (!/^[\w-]{8,80}$/.test(id)) return fail('Invalid note ID');
+        if (sql.exec('SELECT id FROM note_sync WHERE id=?',id).toArray().length && this.note(id)) return fail('Update MyNote before deleting this note; local deletion was kept',409);
         const present = sql.exec('SELECT id FROM notes WHERE id=?',id).toArray().length;
         const already = sql.exec('SELECT id FROM deleted_notes WHERE id=?',id).toArray().length;
         if (!already || present) {
           this.ctx.storage.transactionSync(() => {
             sql.exec('DELETE FROM notes WHERE id=?',id);
+            sql.exec('DELETE FROM note_edit_chain WHERE note_id=?',id);
+            sql.exec('DELETE FROM note_sync WHERE id=?',id);
             sql.exec('INSERT OR IGNORE INTO deleted_notes(id,deleted_at) VALUES(?,?)',id,Date.now());
           });
           this.changed();
@@ -298,6 +486,10 @@ export class MyNoteStore extends DurableObject {
         if (sql.exec('SELECT id FROM deleted_notes WHERE id=?',id).toArray().length) return fail('This note was deleted',410);
         if (!content.trim()) return fail('Blank notes must be deleted',422);
         const existing = sql.exec('SELECT origin_device_id AS owner, revision, content FROM notes WHERE id=?',id).toArray()[0];
+        if (existing && sql.exec('SELECT id FROM note_sync WHERE id=?',id).toArray().length) {
+          if (existing.content===content && this.note(id).categoryId===String(body.categoryId||'inbox')) return json({ok:true,revision:existing.revision,version:this.version()});
+          return fail('Update MyNote before editing this note; local copy was kept',409);
+        }
         if (existing && existing.owner !== device.deviceId) return fail('Only the creating device may edit this note',403);
         if (existing && revision <= existing.revision) {
           if (revision === existing.revision && existing.content === content) return json({ ok:true,revision:existing.revision,version:this.version() });

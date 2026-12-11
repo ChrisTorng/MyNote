@@ -13,7 +13,8 @@ Keep deployment credentials, access codes, the `SETUP_CODE_HASH` binding, and no
 ## Features
 
 - Mobile: New note opens inline below Current / Archive. The sticky category strip offers a quick-add button on scroll.
-- Inline mobile editor; read-only notes expand to show full text once.
+- Inline mobile editor; every authenticated device may edit every note. Device names still identify the original creator.
+- Offline-safe three-way line merge: independent edits are combined, identical changes deduplicated, overlapping edits prefer the latest edit time. Only unresolved lines are saved in a new `[Merge Conflict]` note. Repeated submissions are idempotent. Versioned `/api/note-v2` protects writes while old clients upgrade.
 - Desktop: resizable three-pane layout, persistent pane widths, new-note action at the top of the detail pane.
 - Hover over desktop categories to rename or delete.
 - Archive/restore on any signed-in device; only the origin device can edit note text.
