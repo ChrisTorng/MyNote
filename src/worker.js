@@ -256,7 +256,7 @@ export class MyNoteStore extends DurableObject {
     sql.exec("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL)");
     sql.exec("CREATE TABLE IF NOT EXISTS deleted_notes (id TEXT PRIMARY KEY, deleted_at INTEGER NOT NULL)");
     sql.exec("CREATE TABLE IF NOT EXISTS note_sync (id TEXT PRIMARY KEY, last_edit_at INTEGER NOT NULL)");
-    sql.exec("CREATE TABLE IF NOT EXISTS note_operations (id TEXT PRIMARY KEY, note_id TEXT NOT NULL, device_id TEXT NOT NULL)");
+    sql.exec("CREATE TABLE IF NOT EXISTS note_operations (id TEXT NOT NULL, note_id TEXT NOT NULL, device_id TEXT NOT NULL, PRIMARY KEY(device_id,id))");
     sql.exec("CREATE TABLE IF NOT EXISTS note_edit_chain (note_id TEXT NOT NULL, device_id TEXT NOT NULL, chain_id TEXT NOT NULL, sequence INTEGER NOT NULL, content TEXT NOT NULL, category_id TEXT NOT NULL, PRIMARY KEY(note_id,device_id))");
     sql.exec("INSERT OR IGNORE INTO meta(key,value) VALUES ('version',1)");
     sql.exec("INSERT OR IGNORE INTO categories(id,name,created_at,updated_at,sort_order) VALUES ('inbox','Inbox',0,0,0)");
@@ -267,6 +267,9 @@ export class MyNoteStore extends DurableObject {
   }
   changed() {
     this.ctx.storage.sql.exec("UPDATE meta SET value=value+1 WHERE key='version'");
+    this.notifyChange();
+  }
+  notifyChange() {
     for (const ws of this.ctx.getWebSockets()) {
       try { ws.send(JSON.stringify({ type: 'changed', version: this.version() })); } catch { }
     }
@@ -294,7 +297,7 @@ export class MyNoteStore extends DurableObject {
     const editAt=Math.min(now+300000,Math.max(0,requested));
     let changed=false,conflict=false;
     const result=this.ctx.storage.transactionSync(()=>{
-      const receipt=sql.exec('SELECT note_id,device_id FROM note_operations WHERE id=?',operation).toArray()[0];
+      const receipt=sql.exec('SELECT note_id,device_id FROM note_operations WHERE id=? AND device_id=?',operation,device.deviceId).toArray()[0];
       if(receipt){
         if(receipt.note_id!==id||receipt.device_id!==device.deviceId)return {invalid:true};
         return {note:this.note(id)};
@@ -357,10 +360,11 @@ export class MyNoteStore extends DurableObject {
         sql.exec('INSERT OR REPLACE INTO note_edit_chain(note_id,device_id,chain_id,sequence,content,category_id) VALUES(?,?,?,?,?,?)',id,device.deviceId,chain,sequence,content,cat);
       }
       mark();
+      if(changed)sql.exec("UPDATE meta SET value=value+1 WHERE key='version'");
       return {note:this.note(id)};
     });
     if(result.invalid)return fail('Operation ID already used',409);
-    if(changed)this.changed();
+    if(changed)this.notifyChange();
     return json({ok:true,note:result.note,deleted:!result.note,conflict,version:this.version()});
   }
   webSocketMessage() {}
