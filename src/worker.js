@@ -259,6 +259,12 @@ export class MyNoteStore extends DurableObject {
     sql.exec("CREATE TABLE IF NOT EXISTS note_operations (id TEXT NOT NULL, note_id TEXT NOT NULL, device_id TEXT NOT NULL, PRIMARY KEY(device_id,id))");
     sql.exec("CREATE TABLE IF NOT EXISTS note_edit_chain (note_id TEXT NOT NULL, device_id TEXT NOT NULL, chain_id TEXT NOT NULL, sequence INTEGER NOT NULL, content TEXT NOT NULL, category_id TEXT NOT NULL, PRIMARY KEY(note_id,device_id))");
     sql.exec("INSERT OR IGNORE INTO meta(key,value) VALUES ('version',1)");
+    const noteColumns=new Set(sql.exec("PRAGMA table_info(notes)").toArray().map(x=>x.name));
+    if(!noteColumns.has('updated_device_id'))sql.exec("ALTER TABLE notes ADD COLUMN updated_device_id TEXT");
+    if(!noteColumns.has('updated_device_name')){
+      sql.exec("ALTER TABLE notes ADD COLUMN updated_device_name TEXT");
+      sql.exec("UPDATE meta SET value=value+1 WHERE key='version'");
+    }
     sql.exec("INSERT OR IGNORE INTO categories(id,name,created_at,updated_at,sort_order) VALUES ('inbox','Inbox',0,0,0)");
     sql.exec("UPDATE categories SET name='Inbox' WHERE id='inbox' AND name='隨手記'");
   }
@@ -275,7 +281,7 @@ export class MyNoteStore extends DurableObject {
     }
   }
   note(id) {
-    return this.ctx.storage.sql.exec('SELECT id,category_id AS categoryId,content,origin_device_id AS originDeviceId,origin_device_name AS originDeviceName,created_at AS createdAt,updated_at AS updatedAt,archived_at AS archivedAt,revision FROM notes WHERE id=?',id).toArray()[0] || null;
+    return this.ctx.storage.sql.exec('SELECT id,category_id AS categoryId,content,origin_device_id AS originDeviceId,origin_device_name AS originDeviceName,updated_device_id AS updatedDeviceId,updated_device_name AS updatedDeviceName,created_at AS createdAt,updated_at AS updatedAt,archived_at AS archivedAt,revision FROM notes WHERE id=?',id).toArray()[0] || null;
   }
   mergeConflict(content, parts, categoryId, device, now) {
     if(!parts.length)return;
@@ -331,6 +337,7 @@ export class MyNoteStore extends DurableObject {
         const createdAt=Number(body.createdAt)||now,updatedAt=Number(body.updatedAt)||now;
         sql.exec('INSERT INTO notes(id,category_id,content,origin_device_id,origin_device_name,created_at,updated_at,archived_at,revision) VALUES(?,?,?,?,?,?,?,?,?)',
           id,cat,content,device.deviceId,device.name,createdAt,updatedAt,body.archivedAt==null?null:Number(body.archivedAt)||now,1);
+         sql.exec('UPDATE notes SET updated_device_id=?,updated_device_name=? WHERE id=?',device.deviceId,device.name,id);
         sql.exec('INSERT OR REPLACE INTO note_sync(id,last_edit_at) VALUES(?,?)',id,editAt);changed=true;
       }else{
         const last=sql.exec('SELECT last_edit_at FROM note_sync WHERE id=?',id).toArray()[0]?.last_edit_at??existing.updatedAt;
@@ -354,7 +361,12 @@ export class MyNoteStore extends DurableObject {
           this.mergeConflict(merged.content,merged.conflicts,categoryId,device,now);conflict=true;changed=true;
         }
         if(merged.content!==existing.content||categoryId!==existing.categoryId){
-          sql.exec('UPDATE notes SET category_id=?,content=?,updated_at=MAX(updated_at,?),revision=revision+1 WHERE id=?',categoryId,merged.content,Number(body.updatedAt)||now,id);
+          const updatedAt=Number(body.updatedAt)||now;
+          // Keep the device paired with the timestamp, including when older edits merge late.
+          if(updatedAt>existing.updatedAt||updatedAt===existing.updatedAt&&preferLocal){
+            sql.exec('UPDATE notes SET updated_device_id=?,updated_device_name=? WHERE id=?',device.deviceId,device.name,id);
+          }
+          sql.exec('UPDATE notes SET category_id=?,content=?,updated_at=MAX(updated_at,?),revision=revision+1 WHERE id=?',categoryId,merged.content,updatedAt,id);
           sql.exec('INSERT OR REPLACE INTO note_sync(id,last_edit_at) VALUES(?,?)',id,Math.max(last,editAt));changed=true;
         }
       }
@@ -391,6 +403,7 @@ export class MyNoteStore extends DurableObject {
         const name = safeName(body.name);
         sql.exec('INSERT INTO sessions(session_hash,device_id,name,created_at,expires_at) VALUES(?,?,?,?,?)', body.tokenHash, deviceId, name, now, now + SESSION_DAYS*DAY);
         sql.exec('UPDATE notes SET origin_device_name=? WHERE origin_device_id=?', name, deviceId);
+        sql.exec('UPDATE notes SET updated_device_name=? WHERE updated_device_id=?', name, deviceId);
         this.changed();
         return json({ deviceId, name });
       }
@@ -415,7 +428,7 @@ export class MyNoteStore extends DurableObject {
         return json({
           version:v,
           categories:sql.exec('SELECT id,name,created_at AS createdAt,updated_at AS updatedAt FROM categories ORDER BY sort_order,created_at').toArray(),
-          notes:sql.exec('SELECT id,category_id AS categoryId,content,origin_device_id AS originDeviceId,origin_device_name AS originDeviceName,created_at AS createdAt,updated_at AS updatedAt,archived_at AS archivedAt,revision FROM notes ORDER BY updated_at DESC').toArray(),
+          notes:sql.exec('SELECT id,category_id AS categoryId,content,origin_device_id AS originDeviceId,origin_device_name AS originDeviceName,updated_device_id AS updatedDeviceId,updated_device_name AS updatedDeviceName,created_at AS createdAt,updated_at AS updatedAt,archived_at AS archivedAt,revision FROM notes ORDER BY updated_at DESC').toArray(),
           deletedIds:sql.exec('SELECT id FROM deleted_notes').toArray().map(x=>x.id)
         });
       }
@@ -423,6 +436,7 @@ export class MyNoteStore extends DurableObject {
         const name = safeName(body.name);
         sql.exec('UPDATE sessions SET name=? WHERE session_hash=?',name,body.tokenHash);
         sql.exec('UPDATE notes SET origin_device_name=? WHERE origin_device_id=?',name,body.device.deviceId);
+        sql.exec('UPDATE notes SET updated_device_name=? WHERE updated_device_id=?',name,body.device.deviceId);
         this.changed();
         return json({ name });
       }
@@ -504,7 +518,9 @@ export class MyNoteStore extends DurableObject {
         if (!existing) {
           sql.exec('INSERT INTO notes(id,category_id,content,origin_device_id,origin_device_name,created_at,updated_at,archived_at,revision) VALUES(?,?,?,?,?,?,?,?,?)',
             id,categoryId,content,device.deviceId,device.name,createdAt,updatedAt,archivedAt,revision);
+          sql.exec('UPDATE notes SET updated_device_id=?,updated_device_name=? WHERE id=?',device.deviceId,device.name,id);
         } else {
+          sql.exec('UPDATE notes SET updated_device_id=?,updated_device_name=? WHERE id=? AND updated_at<=?',device.deviceId,device.name,id,updatedAt);
           sql.exec('UPDATE notes SET category_id=?,content=?,updated_at=MAX(updated_at,?),revision=? WHERE id=?',
             categoryId,content,updatedAt,revision,id);
         }
