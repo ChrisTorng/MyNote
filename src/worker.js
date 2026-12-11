@@ -62,14 +62,14 @@ function overlap(a,b){
 
 function applyLines(base, start, end, changes){
   let cursor=start;const out=[];
-  for(const h of changes){out.push(...base.slice(cursor,h.start),...h.lines);cursor=h.end;}
-  out.push(...base.slice(cursor,end));return out;
+  for(const h of changes){for(const line of base.slice(cursor,h.start))out.push(line);for(const line of h.lines)out.push(line);cursor=h.end;}
+  for(const line of base.slice(cursor,end))out.push(line);return out;
 }
 
 function conflictLines(winner,loser,line){
   const out=[];
   for(const h of lineChanges(winner,loser)){
-    if(h.lines.length)out.push(...h.lines);
+    if(h.lines.length)for(const line of h.lines)out.push(line);
     if(h.end>h.start&&!h.lines.length)out.push("[Other edit removed "+(h.end-h.start)+" line(s) near line "+(line+h.start+1)+"]");
   }
   return out;
@@ -95,20 +95,20 @@ function mergeNoteText(base,remote,local,preferLocal){
   const out=[],conflicts=[];let cursor=0;
   for(const group of groups){
     const start=Math.min(...group.map(h=>h.start)),end=Math.max(...group.map(h=>h.end));
-    out.push(...lines.slice(cursor,start));
+    for(const line of lines.slice(cursor,start))out.push(line);
     const r=group.filter(h=>h.side===0),l=group.filter(h=>h.side===1);
-    if(!r.length||!l.length)out.push(...applyLines(lines,start,end,group));
+    if(!r.length||!l.length){for(const line of applyLines(lines,start,end,group))out.push(line);}
     else{
       const a=applyLines(lines,start,end,r),b=applyLines(lines,start,end,l);
-      if(JSON.stringify(a)===JSON.stringify(b))out.push(...a);
+      if(JSON.stringify(a)===JSON.stringify(b)){for(const line of a)out.push(line);}
       else{
         const winner=preferLocal?b:a,loser=preferLocal?a:b;
-        out.push(...winner);conflicts.push(...conflictLines(winner,loser,start));
+        for(const line of winner)out.push(line);for(const line of conflictLines(winner,loser,start))conflicts.push(line);
       }
     }
     cursor=end;
   }
-  out.push(...lines.slice(cursor));
+  for(const line of lines.slice(cursor))out.push(line);
   return {content:out.join('\n'),conflicts};
 }
 
@@ -257,6 +257,7 @@ export class MyNoteStore extends DurableObject {
     sql.exec("CREATE TABLE IF NOT EXISTS deleted_notes (id TEXT PRIMARY KEY, deleted_at INTEGER NOT NULL)");
     sql.exec("CREATE TABLE IF NOT EXISTS note_sync (id TEXT PRIMARY KEY, last_edit_at INTEGER NOT NULL)");
     sql.exec("CREATE TABLE IF NOT EXISTS note_operations (id TEXT PRIMARY KEY, note_id TEXT NOT NULL, device_id TEXT NOT NULL)");
+    sql.exec("CREATE TABLE IF NOT EXISTS note_edit_chain (note_id TEXT NOT NULL, device_id TEXT NOT NULL, chain_id TEXT NOT NULL, sequence INTEGER NOT NULL, content TEXT NOT NULL, category_id TEXT NOT NULL, PRIMARY KEY(note_id,device_id))");
     sql.exec("INSERT OR IGNORE INTO meta(key,value) VALUES ('version',1)");
     sql.exec("INSERT OR IGNORE INTO categories(id,name,created_at,updated_at,sort_order) VALUES ('inbox','Inbox',0,0,0)");
     sql.exec("UPDATE categories SET name='Inbox' WHERE id='inbox' AND name='隨手記'");
@@ -282,10 +283,11 @@ export class MyNoteStore extends DurableObject {
   }
   updateNoteV2(body,method) {
     const sql=this.ctx.storage.sql,device=body.device,id=String(body.id||''),operation=String(body.operationId||'');
-    const base=typeof body.baseContent==='string'?body.baseContent:null;
-    const baseCategory=typeof body.baseCategoryId==='string'?body.baseCategoryId:null;
+    let base=typeof body.baseContent==='string'?body.baseContent:null;
+    let baseCategory=typeof body.baseCategoryId==='string'?body.baseCategoryId:null;
+    const chain=String(body.chainId||operation),sequence=Number(body.revision)||1;
     const content=typeof body.content==='string'?body.content:'';
-    if(!/^[\w-]{8,80}$/.test(id)||!/^[\w-]{8,80}$/.test(operation)||!device||base!==null&&base.length>1000000||
+    if(!/^[\w-]{8,80}$/.test(id)||!/^[\w-]{8,80}$/.test(operation)||!/^[\w-]{8,80}$/.test(chain)||!Number.isSafeInteger(sequence)||sequence<1||!device||base!==null&&base.length>1000000||
       method==='PUT'&&(!content.trim()||content.length>1000000))return fail('Invalid note');
     const now=Date.now();
     const requested=Number(body.editAt)||Number(body.updatedAt)||now;
@@ -296,6 +298,12 @@ export class MyNoteStore extends DurableObject {
       if(receipt){
         if(receipt.note_id!==id||receipt.device_id!==device.deviceId)return {invalid:true};
         return {note:this.note(id)};
+      }
+      const previous=sql.exec('SELECT chain_id,sequence,content,category_id FROM note_edit_chain WHERE note_id=? AND device_id=?',id,device.deviceId).toArray()[0];
+      // Autosaves made while another upload was in flight are based on the submitted
+      // text, not the already merged server response. Rebase that same edit chain.
+      if(previous&&previous.chain_id===chain&&sequence>previous.sequence){
+        base=previous.content;baseCategory=previous.category_id;
       }
       const existing=this.note(id);
       const deleted=sql.exec('SELECT id FROM deleted_notes WHERE id=?',id).toArray().length>0;
@@ -344,6 +352,9 @@ export class MyNoteStore extends DurableObject {
           sql.exec('UPDATE notes SET category_id=?,content=?,updated_at=MAX(updated_at,?),revision=revision+1 WHERE id=?',categoryId,merged.content,Number(body.updatedAt)||now,id);
           sql.exec('INSERT OR REPLACE INTO note_sync(id,last_edit_at) VALUES(?,?)',id,Math.max(last,editAt));changed=true;
         }
+      }
+      if(method==='PUT'&&(!previous||previous.chain_id!==chain||sequence>previous.sequence)){
+        sql.exec('INSERT OR REPLACE INTO note_edit_chain(note_id,device_id,chain_id,sequence,content,category_id) VALUES(?,?,?,?,?,?)',id,device.deviceId,chain,sequence,content,cat);
       }
       mark();
       return {note:this.note(id)};
