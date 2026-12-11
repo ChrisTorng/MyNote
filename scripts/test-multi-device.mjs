@@ -13,13 +13,15 @@ function setup(){
   const db=new DatabaseSync(':memory:');
   const sql={exec(query,...args){
     const stmt=db.prepare(query);
-    const rows=/^\s*SELECT/i.test(query)?stmt.all(...args):(stmt.run(...args),[]);
+    const rows=/^\s*(SELECT|PRAGMA)\b/i.test(query)?stmt.all(...args):(stmt.run(...args),[]);
     return {toArray:()=>rows,one:()=>{assert.equal(rows.length,1);return rows[0];}};
   }};
   const ctx={storage:{sql,transactionSync(fn){
     db.exec('BEGIN');try{const r=fn();db.exec('COMMIT');return r;}catch(e){db.exec('ROLLBACK');throw e;}
   }},getWebSockets:()=>[]};
   const store=new MyNoteStore(ctx,{});
+  // A second initialization must be safe after adding nullable device columns.
+  new MyNoteStore(ctx,{});
   const a={deviceId:'device-A',name:'A'},b={deviceId:'device-B',name:'B'};
   const id='note-00000001',t=Date.now()-10000;
   function body(device,content,base,seq,offset,chain=crypto.randomUUID(),operationId=crypto.randomUUID()){
@@ -46,12 +48,12 @@ test('SQLite: different devices merge, latest edit wins and retries do not dupli
     await submit(body(a,initial,null,1,0));
     await submit(body(a,'Title\nA1\nB',initial,2,10));
     const merged=await submit(body(b,'Title\nA\nB1',initial,2,20));
-    assert.equal(merged.note.content,'Title\nA1\nB1');assert.equal(merged.note.originDeviceId,a.deviceId);assert.deepEqual(conflicts(),[]);
+    assert.equal(merged.note.content,'Title\nA1\nB1');assert.equal(merged.note.originDeviceId,a.deviceId);assert.equal(merged.note.updatedDeviceId,b.deviceId);assert.equal(merged.note.updatedDeviceName,'B');assert.deepEqual(conflicts(),[]);
     const common=merged.note.content;
     await submit(body(b,'Title\nNewest\nB1',common,3,40));
     const delayed=body(a,'Title\nOlder\nB1',common,3,30);
     const result=await submit(delayed);
-    assert.equal(result.note.content,'Title\nNewest\nB1');
+    assert.equal(result.note.content,'Title\nNewest\nB1');assert.equal(result.note.updatedDeviceId,b.deviceId);
     assert.deepEqual(conflicts(),['[Merge Conflict] Title\nOlder']);
     const retry=await submit(delayed);assert.equal(retry.version,result.version);assert.equal(conflicts().length,1);
     const legacy=await store.fetch(new Request('https://mynote.internal/internal/note',{method:'PUT',body:JSON.stringify({device:a,id,content:'stale legacy',revision:999,categoryId:'inbox'})}));
@@ -88,4 +90,17 @@ test('SQLite: explicit deletion preserves a concurrent edit and later offline ed
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM note_edit_chain').get().n,0);
     assert.ok(conflicts().some(x=>x.includes('Remote')));assert.ok(conflicts().some(x=>x.includes('Offline')));
   }finally{db.close();}
+});
+
+test('compact UI date format and unknown legacy edit device',()=>{
+  const ui=readFileSync(new URL('../src/ui.js',import.meta.url),'utf8');
+  const functions=ui.slice(ui.indexOf('function sameDay('),ui.indexOf('function updateDateLine('));
+  const {metaText}=new Function('const WEEK=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];const isDesktop=()=>true;'+functions+';return {metaText};')();
+  const createdAt=new Date(new Date().getFullYear(),1,1,6,5).getTime();
+  const updatedAt=new Date(new Date().getFullYear(),1,1,12,13).getTime();
+  const n={createdAt,updatedAt,originDeviceName:'A',updatedDeviceName:'N'};
+  assert.match(metaText(n,false),/^2\\/01 \\(\\w{3}\\) 6:05 A; 12:13 N$/);
+  assert.match(metaText(n,true),/^2\\/1 [0-6] 6:5 A; 12:13 N$/);
+  assert.match(metaText({...n,updatedDeviceName:null},false),/; 12:13 \\?$/);
+  assert.doesNotMatch(metaText({...n,updatedAt:createdAt+1000},false),/;/);
 });
