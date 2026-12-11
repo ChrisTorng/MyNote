@@ -180,6 +180,35 @@ export const HTML = String.raw`<!doctype html>
 .editor-top #copyNoteButton{width:36px;height:27px;color:var(--primary)}
 .inline-slot:empty,.new-editor-host:not(:has(.editor:not(.hidden))){display:none}
 .editor-top #copyNoteButton svg,.note-tools .copy-note svg{display:block}
+/* Compact card metadata and matching mobile editor footer. */
+.note-dates{display:block;white-space:nowrap;min-width:0;text-align:right;font-size:10.5px;line-height:1.35;margin:0;overflow:hidden;text-overflow:ellipsis}
+.note-dates .date-value{display:inline}.note-dates .date-value-mobile{display:none}
+.note-side{gap:0;min-width:0;max-width:100%}.note-tools{height:24px}
+.note-head{grid-template-columns:minmax(0,1fr) minmax(0,max-content)}
+.note-title,.note-excerpt{line-height:1.35}
+.editor-collapse{display:none}
+@media(min-width:961px){
+ .note-disclosure{display:none}.note-head{min-height:0;padding:6px 9px;gap:4px 8px}
+ .note-head>.note-footer>.note-meta{grid-row:2;margin:0}
+}
+@media(max-width:960px){
+ .note-footer .note-dates{order:0;flex:1 1 0;text-align:left;min-width:0;margin:0}
+ .note-dates .date-value{display:none}.note-dates .date-value-mobile{display:inline}
+ .note-footer .note-meta{display:none!important}
+ .inline-slot .editor,.new-editor-host .editor{position:relative}
+ .editor-collapse{display:grid;position:absolute;right:0;top:4px;width:28px;height:26px;z-index:1}
+ .new-editor-host .editor-collapse{right:8px}
+ .editor textarea{padding-right:30px;margin:0}
+ .editor-actions{margin-top:4px;padding-top:0;border:0;justify-content:space-between;gap:4px}
+ .editor-actions #editorMeta{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);font-size:10.5px}
+ .editor-actions .note-tools{display:flex;gap:4px;height:auto}
+ .editor-actions .note-tools .icon-btn{width:40px;min-width:0;height:26px;background:var(--bg)}
+ .editor-actions #editorStatus,.editor-actions #doneButton{display:none}
+}
+@media(max-width:380px){
+ .editor-actions .note-tools{gap:2px}.editor-actions .note-tools .icon-btn{width:36px}
+ .editor-actions #editorMeta{font-size:10px}
+}
 </style>
 </head>
 <body>
@@ -218,10 +247,10 @@ export const HTML = String.raw`<!doctype html>
 <aside id="detail" class="detail"><div class="detail-bar"><button id="desktopNew" class="btn primary" title="New note (Alt+N)">+ New note</button></div><div id="desktopEditorHost" class="desktop-editor-host"></div><div id="detailEmpty" class="detail-empty"></div></aside>
 </main>
 <div id="expandedEditor" class="editor hidden">
-<div class="editor-top"><span id="editorMeta"></span><div class="editor-tools"><button id="copyNoteButton" class="icon-btn flat hidden" type="button" title="Copy entire note" aria-label="Copy entire note"></button></div></div>
+<button id="collapseEditorButton" class="icon-btn flat editor-collapse" type="button" title="Collapse note" aria-label="Collapse note"></button>
 <textarea id="noteText" placeholder="Type here…"></textarea>
 <div id="editorLinks" class="editor-links hidden"></div>
-<div class="editor-actions"><span id="editorStatus" class="editor-status"></span><button id="deleteNoteButton" class="icon-btn flat danger hidden" type="button" title="Delete note" aria-label="Delete note"></button><button id="archiveButton" class="icon-btn flat hidden" type="button" title="Archive note" aria-label="Archive note"></button><button id="doneButton" class="btn primary editor-close" title="Close (Esc / Ctrl+Enter)">Close</button></div>
+<div class="editor-actions"><span id="editorMeta"></span><span id="editorStatus" class="editor-status"></span><div class="note-tools"><button id="copyNoteButton" class="icon-btn flat hidden" type="button" title="Copy entire note" aria-label="Copy entire note"></button><button id="archiveButton" class="icon-btn flat hidden" type="button" title="Archive note" aria-label="Archive note"></button><button id="deleteNoteButton" class="icon-btn flat danger hidden" type="button" title="Delete note" aria-label="Delete note"></button></div><button id="doneButton" class="btn primary editor-close" title="Close (Esc / Ctrl+Enter)">Close</button></div>
 </div>
 </div>
 <script nonce="__NONCE__">
@@ -357,26 +386,23 @@ function sameDay(a,b){return new Date(a).toDateString()===new Date(b).toDateStri
 function sameMinute(a,b){return Math.floor(a/60000)===Math.floor(b/60000)}
 function stamp(ts,withDate=true,numericWeekday=false){
  if(!ts)return '';
- const d=new Date(ts),time=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+ const d=new Date(ts),time=d.getHours()+':'+(numericWeekday?d.getMinutes():String(d.getMinutes()).padStart(2,'0'));
  if(!withDate)return time;
  const year=d.getFullYear()!==new Date().getFullYear()?d.getFullYear()+'/':'';
- return year+String(d.getMonth()+1).padStart(2,'0')+'/'+String(d.getDate()).padStart(2,'0')+(numericWeekday?' '+d.getDay():' ('+WEEK[d.getDay()]+')')+' '+time;
+ return year+(d.getMonth()+1)+'/'+(numericWeekday?d.getDate():String(d.getDate()).padStart(2,'0'))+(numericWeekday?' '+d.getDay():' ('+WEEK[d.getDay()]+')')+' '+time;
 }
-function metaText(n){
- let s=stamp(n.createdAt)+' Created';
- if(!sameMinute(n.createdAt,n.updatedAt))s+='\n'+stamp(n.updatedAt,!sameDay(n.createdAt,n.updatedAt))+' Edited';
+function metaText(n,mobile=!isDesktop()){
+ let s=stamp(n.createdAt,true,mobile)+' '+(n.originDeviceName||'?');
+ if(!sameMinute(n.createdAt,n.updatedAt))s+='; '+stamp(n.updatedAt,!sameDay(n.createdAt,n.updatedAt),mobile)+' '+(n.updatedDeviceName||'?');
  return s;
 }
-function setDateRow(row,ts,label,withDate=true){
- row.replaceChildren();
- if(!ts){row.classList.add('hidden');return;}
- row.classList.remove('hidden');
- const date=document.createElement('span');date.className='date-value';date.textContent=stamp(ts,withDate);
- const mobileDate=document.createElement('span');mobileDate.className='date-value-mobile';mobileDate.textContent=stamp(ts,withDate,true);
- const name=document.createElement('span');name.className='date-label';
- const full=document.createElement('span');full.className='date-label-full';full.textContent=label;
- const short=document.createElement('span');short.className='date-label-short';short.textContent=label==='Created'?'C':'E';short.setAttribute('aria-hidden','true');
- name.append(full,short);row.append(date,mobileDate,name);
+function updateDateLine(el,n){
+ el.replaceChildren();
+ for(const mobile of [false,true]){
+  const value=document.createElement('span');value.className=mobile?'date-value-mobile':'date-value';
+  value.textContent=metaText(n,mobile);el.append(value);
+ }
+ el.title=metaText(n,false);
 }
 function appendLinkified(element,text){
  element.replaceChildren();
@@ -413,7 +439,7 @@ function dateTokens(ts){
  const mm=String(m).padStart(2,'0'),dd=String(day).padStart(2,'0');
  return [stamp(ts),y+'/'+m+'/'+day,y+'/'+mm+'/'+dd,y+'-'+mm+'-'+dd,m+'/'+day,mm+'/'+dd,m+'/'+dd,mm+'/'+day,m+'-'+day,m+'.'+day,y+'年'+m+'月'+day+'日',w,d.getHours()+':'+d.getMinutes()].join(' ').toLowerCase();
 }
-function searchMatches(n,q){if(!q)return true;return (n.content+' '+n.originDeviceName+' '+dateTokens(n.createdAt)+' '+dateTokens(n.updatedAt)).toLowerCase().includes(q)}
+function searchMatches(n,q){if(!q)return true;return (n.content+' '+n.originDeviceName+' '+(n.updatedDeviceName||'')+' '+dateTokens(n.createdAt)+' '+dateTokens(n.updatedAt)).toLowerCase().includes(q)}
 function counts(){
  const q=$('searchInput').value.trim().toLowerCase();
  const filtered=[...notes.values()].filter(n=>searchMatches(n,q)&&(q||n.categoryId===selected));
@@ -464,12 +490,8 @@ function updateNoteArticle(article,n){
  const title=article.querySelector('.note-title'),excerpt=article.querySelector('.note-excerpt');
  appendLinkified(title,parts[0]);appendLinkified(excerpt,parts[1]);
  article.querySelector('.note-main').classList.toggle('has-excerpt',!!parts[1]);
- article.querySelector('.device-name').textContent=n.originDeviceName||'Unknown';
  setArchiveIcon(article.querySelector('.archive-note'),!!n.archivedAt);
- const hasEdited=!sameMinute(n.createdAt,n.updatedAt);
- article.querySelector('.note-dates').classList.toggle('has-edited',hasEdited);
- setDateRow(article.querySelector('.date-created'),n.createdAt,'Created');
- setDateRow(article.querySelector('.date-edited'),hasEdited?n.updatedAt:null,'Edited',!sameDay(n.createdAt,n.updatedAt));
+ updateDateLine(article.querySelector('.note-dates'),n);
  const metadata=article.querySelector('.note-meta');metadata.replaceChildren();
  if($('searchInput').value.trim()){
   const cat=categories.find(x=>x.id===n.categoryId);
@@ -498,7 +520,7 @@ function makeNoteArticle(n){
  const head=document.createElement('div');head.className='note-head';head.tabIndex=0;
  head.setAttribute('role','button');head.setAttribute('aria-expanded',String(editId===n.id&&editing));
  head.title=editId===n.id&&editing?'Close note':'Open note (Enter)';
- head.onclick=()=>{if(editing&&editId===n.id){closeEditor();return;}navigate(noteHash(n.id),{focus:true,preserveScroll:true});};
+ head.onclick=()=>{if(editing&&editId===n.id){if(!isDesktop())closeEditor();return;}navigate(noteHash(n.id),{focus:true,preserveScroll:true});};
  head.onkeydown=e=>{if(e.target!==head)return;if(e.key==='Enter'||e.key===' '){e.preventDefault();head.click();}};
  const main=document.createElement('div');main.className='note-main';
  const title=document.createElement('div');title.className='note-title';
@@ -519,11 +541,7 @@ function makeNoteArticle(n){
  del.innerHTML=icon('delete');del.title='Delete note';del.setAttribute('aria-label','Delete note');
  del.onclick=e=>{e.stopPropagation();deleteNote(n.id)};
  tools.append(copy,archive,del);
- const origin=document.createElement('div');origin.className='device-name';
- const dates=document.createElement('div');dates.className='note-dates';
- const created=document.createElement('div');created.className='date-row date-created';
- const edited=document.createElement('div');edited.className='date-row date-edited';
- dates.append(created,edited);side.append(tools,origin,dates);
+ const dates=document.createElement('div');dates.className='note-dates';side.append(tools,dates);
  const footer=document.createElement('div');footer.className='note-footer';footer.append(metadata,side);
  head.append(main,footer);article.append(head);
  const slot=document.createElement('div');slot.className='inline-slot';slot.id='slot-'+n.id;
@@ -640,7 +658,7 @@ function wireEdit(n){
 }
 function markEdit(n,patch){
  const pending=n.operationId;
- return {...n,...patch,baseContent:pending?n.baseContent:(n.revision===0?null:n.content),
+ return {...n,...patch,updatedDeviceId:device.deviceId,updatedDeviceName:device.name,baseContent:pending?n.baseContent:(n.revision===0?null:n.content),
    baseCategoryId:pending?n.baseCategoryId:(n.revision===0?null:n.categoryId),
    chainId:pending?n.chainId:crypto.randomUUID(),operationId:crypto.randomUUID(),
    editAt:Date.now(),revision:n.revision+1};
@@ -953,6 +971,8 @@ $('archiveButton').onclick=()=>{if(editId)archiveNote(editId)};
 $('deleteNoteButton').onclick=()=>{if(editId)deleteNote(editId)};
 $('copyNoteButton').onclick=()=>{if(editId)copyNoteText(editId)};
 $('doneButton').onclick=closeEditor;
+$('collapseEditorButton').innerHTML=icon('collapse');
+$('collapseEditorButton').onclick=closeEditor;
 $('renameCategory').onclick=()=>renameCategory();
 $('deleteCategory').onclick=()=>deleteCategory();
 $('searchToggle').onclick=()=>setSearchOpen(!searchOpen);
@@ -1054,7 +1074,7 @@ $('installAction').onclick=async()=>{
 window.addEventListener('appinstalled',()=>{installPrompt=null;status('App installed')});
 document.addEventListener('click',e=>{if(!$('appMenu').classList.contains('hidden')&&!e.target.closest('.app-actions'))$('appMenu').classList.add('hidden')});
 window.addEventListener('scroll',updateSticky,{passive:true});
-window.addEventListener('resize',()=>{updateSticky();if(isDesktop()&&!editing)openEditor(null,false);else positionEditor()});
+window.addEventListener('resize',()=>{updateSticky();if(isDesktop()&&!editing)openEditor(null,false);else positionEditor();if(editing&&editId&&notes.has(editId))$('editorMeta').textContent=metaText(notes.get(editId))});
 setInterval(()=>{if(document.visibilityState==='visible'){flush();pull(false)}},8000);
 restorePanes();initSplitter('splitLeft','left');initSplitter('splitRight','right');updateSticky();
 boot().catch(e=>{showLogin();$('loginError').textContent='Initialization failed: '+e.message});
