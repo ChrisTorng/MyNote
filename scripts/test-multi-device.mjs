@@ -105,3 +105,25 @@ test('compact UI date format and unknown legacy edit device',()=>{
   assert.ok(metaText({...n,updatedDeviceName:null},false).endsWith('; 12:13 ?'));
   assert.doesNotMatch(metaText({...n,updatedAt:createdAt+1000},false),/;/);
 });
+
+test('login shows optional device ID and safely preserves or restores it',async()=>{
+  const ui=readFileSync(new URL('../src/ui.js',import.meta.url),'utf8');
+  const form=ui.slice(ui.indexOf('<form id="loginForm"'),ui.indexOf('</form>'));
+  assert.match(form,/<label for="recoverDeviceId">Device ID \(optional\)<\/label><input id="recoverDeviceId"/);
+  assert.doesNotMatch(form,/<details|class="hidden"/);
+  const ids=['12345678-1234-1234-1234-123456789abc','87654321-4321-4321-4321-cba987654321'];
+  const nodes=new Map();
+  const $=id=>{if(!nodes.has(id))nodes.set(id,{value:'',textContent:'',classList:{add(){},remove(){}}});return nodes.get(id)};
+  let cached=null,request;
+  const show=ui.slice(ui.indexOf('function showLogin('),ui.indexOf('async function boot('));
+  const submit=ui.slice(ui.indexOf("$('loginForm').onsubmit"),ui.indexOf("for(const id of ['quickAdd'"));
+  const {showLogin}=new Function('$','localStorage','navigator','setting','api','saveSetting','boot',
+    'let db={},device;'+show+submit+';return {showLogin};')($,{getItem:()=>null,setItem(){}},{userAgent:'Windows'},
+    async()=>cached,async(path,method,body)=>{request=body;return {deviceId:body.knownDeviceId||ids[0]}},async()=>{},async()=>{});
+  const signIn=async()=>{request=null;$('loginCode').value='example';await $('loginForm').onsubmit({preventDefault(){}});return request};
+  showLogin();assert.equal($('recoverDeviceId').value,'');assert.equal((await signIn()).knownDeviceId,'');
+  cached={deviceId:ids[0]};showLogin(cached);assert.equal($('recoverDeviceId').value,ids[0]);assert.equal((await signIn()).knownDeviceId,ids[0]);
+  showLogin(cached);$('recoverDeviceId').value='';assert.equal((await signIn()).knownDeviceId,ids[0]);
+  showLogin(cached);$('recoverDeviceId').value=ids[1];assert.equal((await signIn()).knownDeviceId,ids[1]);
+  showLogin();$('recoverDeviceId').value='invalid';assert.equal(await signIn(),null);assert.equal($('loginError').textContent,'Enter a valid device ID');
+});

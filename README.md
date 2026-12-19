@@ -71,6 +71,6 @@ Run `node scripts/build-pages.mjs` locally to generate the Pages files in `dist/
 
 ### Existing browsers and installed PWAs
 
-Use the production frontend at `https://mynote.christorng.idv.tw/`. If reauthentication is needed, the cached device ID is reused; a previously copied device ID may also be entered under **Keep an existing device**. Existing PWAs on the production origin do not need to be reinstalled. Upgrade older Android installations in place to v0.3.4 or later; the old API hostnames no longer accept requests. Do not uninstall or clear local app data before synchronizing.
+Use the production frontend at `https://mynote.christorng.idv.tw/`. If reauthentication is needed, the cached device ID is reused; a previously copied device ID may also be entered in the visible **Device ID (optional)** field. Existing PWAs on the production origin do not need to be reinstalled. Upgrade older Android installations in place to v0.3.4 or later; the old API hostnames no longer accept requests. Do not uninstall or clear local app data before synchronizing.
 
 **Limitations:** No end-to-end encryption or independent backup. Server-side note content is plaintext. Live Android/Windows interaction tests have not been completed.

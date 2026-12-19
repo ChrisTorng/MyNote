@@ -217,7 +217,7 @@ export const HTML = String.raw`<!doctype html>
 <h1>MyNote</h1><p>Private notes</p>
 <label for="deviceName">Device name</label><input id="deviceName" class="text-input" maxlength="50" placeholder="Android phone" autocomplete="nickname" required>
 <label for="loginCode">Access code</label><input id="loginCode" class="text-input" type="password" autocomplete="off" required>
-<details id="deviceRecovery" class="hidden"><summary>Keep an existing device</summary><label for="recoverDeviceId">Device ID</label><input id="recoverDeviceId" class="text-input" maxlength="36" autocomplete="off" spellcheck="false" placeholder="Paste the ID copied from the old MyNote"></details>
+<label for="recoverDeviceId">Device ID (optional)</label><input id="recoverDeviceId" class="text-input" maxlength="36" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Paste an existing device ID" aria-describedby="deviceIdHelp"><p id="deviceIdHelp" style="margin:5px 0 0">Leave blank to reuse this device or register a new one.</p>
 <div id="loginError" class="error-text" role="alert"></div><button id="loginButton" class="btn primary" type="submit">Sign in</button>
 </form>
 </section>
@@ -918,17 +918,17 @@ function initSplitter(id,side){
  el.addEventListener('pointerup',finish);el.addEventListener('pointercancel',finish);
 }
 function restorePanes(){for(const side of ['left','right']){const val=localStorage.getItem('mynote-pane-'+side);if(/^\d{2,4}px$/.test(val||''))$('workspace').style.setProperty('--'+side,val)}}
-function showLogin(){
+function showLogin(cachedDevice=null){
  $('app').classList.add('hidden');$('loginPage').classList.remove('hidden');$('deviceName').value=localStorage.getItem('mynote-device-label')||(/Android/i.test(navigator.userAgent)?'Android phone':'Windows PC');
+ $('recoverDeviceId').value=cachedDevice?.deviceId||'';
 }
 async function boot(){
  if('serviceWorker' in navigator)navigator.serviceWorker.register(new URL('sw.js',appRoot)).catch(()=>{});
  if(!db)db=await openDB();
  try{await navigator.storage?.persist?.()}catch{}
  const cached=await setting('device');
- $('deviceRecovery').classList.toggle('hidden',!!cached);
  let me;
- try{me=await api('/me')}catch(e){if(!navigator.onLine&&cached)me=cached;else{showLogin();return}}
+ try{me=await api('/me')}catch(e){if(!navigator.onLine&&cached)me=cached;else{showLogin(cached);return}}
  device=me;await saveSetting('device',device);
  $('loginPage').classList.add('hidden');$('app').classList.remove('hidden');$('deviceButton').textContent=device.name;
  const savedCategories=await setting('categories');if(savedCategories?.length)categories=savedCategories;
@@ -950,7 +950,7 @@ $('loginForm').onsubmit=async e=>{
   const cached=await setting('device'),name=$('deviceName').value.trim()||'My device';
   const recovery=$('recoverDeviceId').value.trim();
   if(recovery&&!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(recovery))throw Error('Enter a valid device ID');
-  const result=await api('/login','POST',{code:$('loginCode').value,name,knownDeviceId:cached?.deviceId||recovery});
+  const result=await api('/login','POST',{code:$('loginCode').value,name,knownDeviceId:recovery||cached?.deviceId||''});
   $('recoverDeviceId').value='';
   $('loginCode').value='';localStorage.setItem('mynote-device-label',name);
   device=result;await saveSetting('device',result);await boot();
@@ -985,7 +985,7 @@ $('deviceButton').onclick=async()=>{
  const name=prompt('Device name',device.name);if(!name?.trim()||name.trim()===device.name)return;
  try{const r=await api('/device','PATCH',{name:name.trim()});device.name=r.name;$('deviceButton').textContent=r.name;await saveSetting('device',device);await pull(true)}catch(e){alert(e.message)}
 };
-$('logoutButton').onclick=async()=>{if(!confirm('Sign out? Unsynced data stays on this device.'))return;try{await api('/logout','POST')}catch{};try{socket?.close()}catch{};device=null;showLogin()};
+$('logoutButton').onclick=async()=>{if(!confirm('Sign out? Unsynced data stays on this device.'))return;try{await api('/logout','POST')}catch{};try{socket?.close()}catch{};const previousDevice=device;device=null;showLogin(previousDevice)};
 function moveNote(delta,activate){
  const heads=[...document.querySelectorAll('.note-head')];
  if(!heads.length)return;
